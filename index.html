@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Camiseta 3D</title>
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con wiggle bones. Se agarra y estira la tela con el mouse o el dedo, se gira arrastrando el fondo y rebota como un juguete blando. Camiseta rosa sobre fondo turquesa, con panel para ajustar la física y cargar otro modelo OBJ.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;800&family=Saira:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;--agua:#1fc7c4;--tinta:#062f3b;--crema:#fff3e4;--rosa:#ff4f7b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color:var(--tinta);font:16px/1.45 Saira,system-ui,sans-serif;background:linear-gradient(#1fc7c4 0 74%,#14aeb0 74%)}
+#escena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}
+#escena:focus-visible{box-shadow:inset 0 0 0 4px var(--tinta)}
+header{position:fixed;left:clamp(16px,3vw,40px);top:clamp(14px,3vw,34px);pointer-events:none;max-width:min(60vw,440px)}
+h1{margin:0;font:800 clamp(32px,4.6vw,52px)/.98 "Saira Condensed","Arial Narrow",sans-serif;text-wrap:balance}
+header p{margin:8px 0 0;max-width:30ch}
+button,.boton,summary{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:0;border-radius:6px;background:var(--tinta);color:var(--crema);font:500 16px/1 Saira,system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+button:hover,.boton:hover,summary:hover{background:#0d4657}
+:is(button,summary,input):focus-visible,.boton:focus-within{outline:3px solid var(--crema);outline-offset:2px}
+#sacudir{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--crema);color:var(--tinta);padding:0 28px}
+#sacudir:hover{background:#fff}
+#ajustes{position:fixed;right:clamp(16px,3vw,40px);top:clamp(14px,3vw,34px);display:flex;flex-direction:column;align-items:flex-end}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+.panel{margin-top:8px;width:min(272px,calc(100vw - 32px));max-height:calc(100dvh - 160px);overflow:auto;padding:16px;border-radius:6px;background:var(--crema);display:grid;gap:12px}
+.panel label:not(.boton){display:grid;gap:2px}
+.panel .fila{display:flex!important;align-items:center;gap:10px;min-height:44px}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--rosa)}
+input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--rosa)}
+.panel .boton,.panel button{width:100%}
+.panel small{font-size:14px;line-height:1.4}
+#archivo{position:absolute;width:1px;height:1px;opacity:0}
+#estado{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;padding:12px 18px;border-radius:6px;background:var(--tinta);color:var(--crema);max-width:min(90vw,380px);text-align:center;pointer-events:none}
+#estado[hidden]{display:none}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="escena" tabindex="0" role="application" aria-label="Camiseta 3D. Flechas para girarla, espacio para sacudirla."></canvas>
+<header>
+  <h1>Agarrá la camiseta y tirá</h1>
+  <p>Arrastrá el fondo para girarla.</p>
+</header>
+<details id="ajustes">
+  <summary>Ajustes</summary>
+  <div class="panel">
+    <label>Rigidez<input id="rigidez" type="range" min="0.3" max="3" step="0.05"></label>
+    <label>Rebote<input id="rebote" type="range" min="0" max="1" step="0.02"></label>
+    <label>Viento<input id="viento" type="range" min="0" max="1" step="0.02"></label>
+    <label class="fila"><input id="huesos" type="checkbox">Ver los huesos</label>
+    <label class="boton">Cargar mi OBJ<input id="archivo" type="file" multiple accept=".obj,image/png,image/jpeg,image/webp"></label>
+    <button id="girar" type="button">Dar vuelta frente y espalda</button>
+    <small>Podés elegir el OBJ y su textura juntos. Se abren en tu navegador, no se suben a ningún lado.</small>
+  </div>
+</details>
+<button id="sacudir" type="button">Sacudir</button>
+<p id="estado" role="status">Cargando camiseta…</p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
