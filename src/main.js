@@ -1,214 +1,143 @@
 import * as THREE from 'three'
-import { RoomEnvironment } from '../vendor/RoomEnvironment.js'
+import { GLTFLoader } from '../vendor/GLTFLoader.js'
+import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
 import { CONFIG } from './config.js'
-import { fetchText, parseShirt } from './model.js'
-import { WiggleRig } from './wiggle.js'
-import { makeFabric } from './fabric.js'
+import { Cloth, drape } from './cloth.js'
 
 const $ = id => document.getElementById(id)
-const canvas = $('escena'), status = $('estado')
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-const say = t => { status.textContent = t; status.hidden = !t }
-
-const params = { ...CONFIG.fisica }
-try { Object.assign(params, JSON.parse(localStorage.getItem('camiseta-fisica') || '{}')) } catch {}
-if (calm) params.viento = 0
+const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
+const params = { ...CONFIG.tela }
+try { Object.assign(params, JSON.parse(localStorage.getItem('camiseta-tela') || '{}')) } catch {}
 
 let renderer
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }) }
-catch (err) { say('Tu navegador no tiene WebGL activado, así que no puede mostrar la camiseta.'); throw err }
-renderer.toneMapping = THREE.NeutralToneMapping
-renderer.shadowMap.enabled = true
-renderer.shadowMap.type = THREE.PCFSoftShadowMap
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }) }
+catch (err) { say('Este navegador no tiene WebGL activado'); throw err }
+renderer.toneMapping = THREE.AgXToneMapping // el mismo view transform que Blender
+renderer.toneMappingExposure = CONFIG.exposicion
+RectAreaLightUniformsLib.init()
 
 const scene = new THREE.Scene()
-const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 20)
-const pmrem = new THREE.PMREMGenerator(renderer)
-scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
-scene.environmentIntensity = 0.75
-const sun = new THREE.DirectionalLight('#fff1dd', 2.6)
-sun.position.set(-1.8, 2.6, 2.4)
-sun.castShadow = true
-sun.shadow.mapSize.set(1024, 1024)
-sun.shadow.normalBias = 0.012; sun.shadow.bias = -0.0006; sun.shadow.radius = 5
-Object.assign(sun.shadow.camera, { left: -1.1, right: 1.1, top: 1.1, bottom: -1.1, near: 0.5, far: 8 })
-const rim = new THREE.DirectionalLight('#9ff4ff', 1.6)
-rim.position.set(2.4, 0.6, -2)
-scene.add(sun, rim)
+scene.background = new THREE.Color(0)
+const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 40)
 
-// Sombra de contacto en el piso
-const blob = document.createElement('canvas'); blob.width = blob.height = 128
-{ const g = blob.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(0,60,72,.55)'); r.addColorStop(1, 'rgba(0,60,72,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128) }
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(blob), transparent: true, depthWrite: false }))
-floor.rotation.x = -Math.PI / 2; floor.position.y = -0.68
-scene.add(floor)
-
-let rig = null, meshes = [], size = new THREE.Vector3(1.3, 1, 0.3), source = null
-const spin = { active: false, dyaw: 0, dpitch: 0, idle: 0 }
-
-function build() {
-  const parsed = parseShirt(source.text, source.rot)
-  const next = new WiggleRig(parsed.parts.map(p => p.geometry), parsed.size, params)
-  for (const m of meshes) { scene.remove(m); m.geometry.dispose(); m.material.dispose() }
-  if (rig) { scene.remove(rig.group, rig.helper); rig.skeleton.dispose() }
-  rig = next; size = parsed.size
-  meshes = parsed.parts.map(({ name, geometry }) => {
-    rig.bind(geometry)
-    const mat = makeFabric({ map: geometry.attributes.uv ? source.map : null, design: CONFIG.diseño, trim: /ribete|trim|collar|cuello/i.test(name) && !source.map, size })
-    const m = new THREE.SkinnedMesh(geometry, mat)
-    m.bind(rig.skeleton, new THREE.Matrix4())
-    m.castShadow = m.receiveShadow = true
-    m.frustumCulled = false
-    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 3)
-    scene.add(m)
-    return m
-  })
-  rig.root.yaw = -0.35
-  if (!calm) rig.root.yawVel = 1.2
-  rig.helper.visible = $('huesos').checked
-  scene.add(rig.group, rig.helper)
-  resize()
+// Estudio de tres softboxes: reemplazo del HDRI hasta que venga empaquetado en el .blend
+{
+  const studio = new THREE.Scene()
+  const box = (x, y, z, w, h, power) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), side: THREE.DoubleSide }))
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m)
+  }
+  box(-4, 3.2, 4, 3.2, 3.2, 7); box(4.8, 1, 2.6, 1.6, 4.5, 2.6); box(0.5, 4.5, -4, 5, 1.6, 6); box(0, -4, 1, 6, 6, 0.12)
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  scene.environment = pmrem.fromScene(studio, 0.03).texture
+  scene.environmentIntensity = 1
 }
 
-const texFrom = url => new THREE.TextureLoader().loadAsync(url).then(t => { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t })
+function addLights(list) {
+  for (const l of list) {
+    const color = new THREE.Color(...l.color); let o
+    if (l.type === 'AREA') { o = new THREE.RectAreaLight(color, l.energy / (Math.PI * l.w * l.h), l.w, l.h); o.quaternion.fromArray(l.quat) }
+    else if (l.type === 'SUN') { o = new THREE.DirectionalLight(color, l.energy); o.target.position.copy(new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...l.quat)).add(new THREE.Vector3(...l.pos))) }
+    else if (l.type === 'SPOT') { o = new THREE.SpotLight(color, l.energy / (4 * Math.PI), 0, l.angle / 2, l.blend); o.target.position.copy(new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...l.quat)).add(new THREE.Vector3(...l.pos))) }
+    else o = new THREE.PointLight(color, l.energy / (4 * Math.PI))
+    o.position.fromArray(l.pos); scene.add(o); if (o.target) scene.add(o.target)
+  }
+}
+
+let cloth = null, wire = null, half = new THREE.Vector3(0.8, 0.95, 0.4)
+const spin = { active: false, dx: 0, dy: 0 }
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight
   if (!w || !h) return
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-  renderer.setSize(w, h, false)
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false)
   camera.aspect = w / h
-  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  const dist = Math.max(size.y * 0.76 / half, size.x * 0.56 / (half * camera.aspect))
-  camera.position.set(0, 0.02, dist + size.z / 2)
-  camera.lookAt(0, -0.045, 0)
-  camera.updateProjectionMatrix()
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+  camera.position.set(0, 0, Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z)
+  camera.lookAt(0, 0, 0); camera.updateProjectionMatrix()
 }
-const watchSize = new ResizeObserver(resize)
-watchSize.observe(canvas)
+const watchSize = new ResizeObserver(resize); watchSize.observe(canvas)
 
-// ---------- Interacción ----------
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), plane = new THREE.Plane(), hitPoint = new THREE.Vector3(), tmp = new THREE.Vector3()
-let mode = null, last = null, down = null
+// ---------- Puntero: sobre la camiseta se toca la tela, sobre el fondo se rota ----------
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(), tmp = new THREE.Vector3(), prev = new THREE.Vector3()
+let mode = null, id = null, x = 0, y = 0, time = 0, over = false
 const aim = e => {
   const r = canvas.getBoundingClientRect()
-  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1)
-  ray.setFromCamera(ndc, camera)
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera)
+  return cloth.raycast(ray.ray)
 }
-// Chequeo barato para el hover: ¿hay algún hueso cerca del rayo?
-const nearFabric = () => rig?.nodes.some(n => ray.ray.distanceSqToPoint(n.pos) < 0.006)
-
 canvas.addEventListener('pointerdown', e => {
-  if (!rig || mode || e.button) return
-  aim(e)
-  canvas.setPointerCapture(e.pointerId)
-  const hit = ray.intersectObjects(meshes, false)[0]
-  last = { x: e.clientX, y: e.clientY, id: e.pointerId }
-  down = { x: e.clientX, y: e.clientY, t: performance.now(), dir: ray.ray.direction.clone() }
-  if (hit) {
-    mode = 'grab'
-    hitPoint.copy(hit.point)
-    plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), hit.point)
-    rig.startGrab(hit.point)
-  } else { mode = 'spin'; spin.active = true; spin.dyaw = spin.dpitch = 0 }
+  if (!cloth || mode || e.button) return
+  const hit = aim(e)
+  canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
+  cloth.touch(null)
+  if (hit) { mode = 'tela'; plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), hit.point); cloth.startDrag(hit) }
+  else { mode = 'rotar'; spin.active = true }
   canvas.style.cursor = 'grabbing'
 })
 canvas.addEventListener('pointermove', e => {
-  if (!rig) return
-  aim(e)
-  if (!mode) {
-    const over = nearFabric()
-    canvas.style.cursor = over ? 'grab' : 'ew-resize'
-    if (over && last && !calm && e.pointerType === 'mouse') { // el mouse roza la tela
-      const p = ray.ray.at(camera.position.z - size.z / 2, tmp).clone()
-      const d = new THREE.Vector3(e.clientX - last.x, last.y - e.clientY, 0), l = Math.min(d.length(), 40)
-      if (l > 1) rig.poke(p, d.normalize().setZ(-0.5), l * 0.009, 0.12)
-    }
-    last = { x: e.clientX, y: e.clientY }
-    return
-  }
-  if (e.pointerId !== last.id) return
-  if (mode === 'grab') { if (ray.ray.intersectPlane(plane, tmp)) rig.moveGrab(tmp) }
-  else {
-    spin.dyaw += (e.clientX - last.x) * 0.009
-    spin.dpitch += (e.clientY - last.y) * 0.004
-  }
-  last.x = e.clientX; last.y = e.clientY
+  if (!cloth) return
+  if (mode && e.pointerId !== id) return
+  if (mode === 'rotar') { spin.dx += (e.clientX - x) * 0.008; spin.dy += (e.clientY - y) * 0.003; x = e.clientX; y = e.clientY; return }
+  const hit = aim(e)
+  if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) cloth.moveDrag(tmp); return }
+  canvas.style.cursor = hit ? 'grab' : 'ew-resize'
+  if (e.pointerType !== 'mouse') return
+  if (hit) {
+    const dt = Math.max((e.timeStamp - time) / 1000, 0.008)
+    cloth.touch(hit, over ? tmp.subVectors(hit.point, prev).divideScalar(dt).clone() : new THREE.Vector3(), ray.ray.direction)
+    prev.copy(hit.point); time = e.timeStamp
+  } else cloth.touch(null)
+  over = !!hit
 })
 const release = e => {
-  if (!mode || e.pointerId !== last.id) return
-  if (mode === 'grab') {
-    rig.endGrab()
-    if (e.type === 'pointerup' && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 300) rig.poke(hitPoint, down.dir, 3.2)
-  }
-  mode = null; spin.active = false; last = null
-  canvas.style.cursor = 'grab'
+  if (!mode || e.pointerId !== id) return
+  cloth.endDrag(); spin.active = false; mode = null; over = false
 }
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release)
+canvas.addEventListener('pointerleave', () => { if (!mode) { cloth?.touch(null); over = false } })
 canvas.addEventListener('keydown', e => {
-  if (!rig) return
-  const r = rig.root
-  if (e.key === 'ArrowLeft') r.yawVel -= 2
-  else if (e.key === 'ArrowRight') r.yawVel += 2
-  else if (e.key === ' ' || e.key === 'Enter') rig.shake()
-  else return
-  e.preventDefault()
+  const d = { ArrowLeft: -1.8, ArrowRight: 1.8 }[e.key]
+  if (d && cloth) { cloth.root.yawVel = THREE.MathUtils.clamp(cloth.root.yawVel + d, -9, 9); e.preventDefault() }
 })
 
 // ---------- Panel ----------
-$('sacudir').onclick = () => rig?.shake()
 if (!CONFIG.ajustes) $('ajustes').remove()
-for (const k of ['rigidez', 'rebote', 'viento']) {
-  const el = $(k)
-  if (!el) continue
-  el.value = params[k]
-  el.addEventListener('input', () => {
-    params[k] = +el.value
-    try { localStorage.setItem('camiseta-fisica', JSON.stringify(params)) } catch {}
-  })
-}
-if (!CONFIG.ajustes) { const hidden = document.createElement('input'); hidden.type = 'checkbox'; hidden.id = 'huesos'; hidden.hidden = true; document.body.append(hidden) }
-$('huesos').addEventListener('change', e => { if (rig) rig.helper.visible = e.target.checked })
-$('girar')?.addEventListener('click', () => { if (!source) return; source.rot = [source.rot[0], (source.rot[1] + 180) % 360, source.rot[2]]; build() })
-$('archivo')?.addEventListener('change', e => { loadFiles(e.target.files); e.target.value = '' })
-
-async function loadFiles(files) {
-  const list = [...files], obj = list.find(f => /\.obj$/i.test(f.name)), img = list.find(f => /^image\/(png|jpe?g|webp)$/.test(f.type))
-  if (!obj && !img) return say('Elegí un archivo .obj y, si tenés, su textura en PNG o JPG.')
-  const before = source
-  try {
-    say('Armando los huesos…')
-    const next = { text: source?.text, map: source?.map ?? null, rot: source?.rot ?? [0, 0, 0] }
-    if (obj) { next.text = await obj.text(); next.map = null; next.rot = [0, 0, 0] }
-    if (img) { const url = URL.createObjectURL(img); try { next.map = await texFrom(url) } finally { URL.revokeObjectURL(url) } }
-    source = next
-    build()
-    say(img && !meshes.some(m => m.geometry.attributes.uv) ? 'Este OBJ no trae UV, así que la textura no se puede aplicar.' : '')
-  } catch (err) { source = before; say(`No pude abrir ese archivo. ${err.message}`) }
-}
-if (CONFIG.ajustes) {
-  addEventListener('dragover', e => e.preventDefault())
-  addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) loadFiles(e.dataTransfer.files) })
+else {
+  for (const k of Object.keys(CONFIG.tela)) {
+    $(k).value = params[k]
+    $(k).addEventListener('input', () => { params[k] = +$(k).value; try { localStorage.setItem('camiseta-tela', JSON.stringify(params)) } catch {} })
+  }
+  $('malla').addEventListener('change', e => { if (wire) wire.visible = e.target.checked })
 }
 
 // ---------- Arranque ----------
-const clock = new THREE.Clock()
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05)
-  if (!rig) return
-  rig.update(dt, spin)
-  const s = 1 + rig.root.off.y; floor.scale.setScalar(s); floor.position.x = rig.root.off.x
-  renderer.render(scene, camera)
-})
 try {
-  say('Cargando camiseta…')
-  const [text, map] = await Promise.all([
-    fetchText(CONFIG.modelo, b => say(`Cargando camiseta… ${(b / 1048576).toFixed(1)} MB`)),
-    CONFIG.textura ? texFrom(CONFIG.textura) : null,
-    Promise.race([document.fonts.load('800 100px "Saira Condensed"').catch(() => {}), new Promise(r => setTimeout(r, 2500))]),
-  ])
-  if (!source) { source = { text, map, rot: CONFIG.rotacion }; build() }
-  say('')
-} catch (err) { console.error(err); say(err.message) }
+  const gltf = await new GLTFLoader().loadAsync(CONFIG.modelo, e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`))
+  gltf.scene.updateMatrixWorld(true)
+  let proxy = null; const meshes = []
+  gltf.scene.traverse(o => { if (o.userData.escena) { proxy = o; addLights(JSON.parse(o.userData.escena).luces) } })
+  gltf.scene.traverse(o => { if (o.isMesh && o !== proxy) meshes.push(o) })
+  const box = new THREE.Box3().setFromObject(proxy), c = box.getCenter(new THREE.Vector3())
+  box.getSize(half).multiplyScalar(0.5)
+  scene.children.forEach(o => { if (o.isLight || o.type === 'Object3D') o.position.sub(c) })
+  for (const o of [proxy, ...meshes]) o.geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld))
+  cloth = new Cloth(proxy.geometry, params)
+  for (const o of meshes) {
+    cloth.bind(o.geometry)
+    const m = new THREE.Mesh(o.geometry, drape(o.material, cloth))
+    m.frustumCulled = false; scene.add(m)
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(cloth.pos, 3)); g.setIndex(new THREE.BufferAttribute(cloth.tris, 1))
+  wire = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true, transparent: true, opacity: 0.35, depthTest: false }))
+  wire.frustumCulled = false; wire.visible = !!$('malla')?.checked; scene.add(wire)
+  resize(); say('')
+  const clock = new THREE.Clock()
+  renderer.setAnimationLoop(() => {
+    cloth.update(Math.min(clock.getDelta(), 0.1), spin)
+    if (wire.visible) g.attributes.position.needsUpdate = true
+    renderer.render(scene, camera)
+  })
+} catch (err) { console.error(err); say('No se pudo cargar la camiseta') }
 
-if (location.hostname === 'localhost') window.__camiseta = { get rig() { return rig }, camera, params, spin }
+if (location.hostname === 'localhost') window.__app = { get cloth() { return cloth }, params, spin, camera }

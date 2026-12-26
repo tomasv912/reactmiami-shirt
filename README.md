@@ -1,24 +1,26 @@
-# Camiseta 3D con wiggle bones
+# Camiseta 3D
 
-Sitio estático (three.js, sin build). Se puede subir tal cual a Vercel, Netlify, GitHub Pages, etc.
+Sitio estático (three.js, sin build). Se sube tal cual a Vercel, Netlify, GitHub Pages, etc.
 
 ```bash
 python3 -m http.server 8000
 ```
 
-## Poner tu camiseta
+## Actualizar el modelo desde Blender
 
-1. Reemplazá `models/camiseta.obj` por tu OBJ.
-2. Si tenés textura, copiala a `models/` y poné la ruta en `textura`, en `src/config.js`. Usa los UV del OBJ.
-3. Si aparece de espaldas, usá `rotacion: [0, 180, 0]`.
+```bash
+pip install bpy
+```
 
-El modelo se centra, se escala y se para solo. Los huesos y pesos se generan a partir de la forma: un tubo para el torso y uno por manga.
+```bash
+python scripts/exportar.py Miami-Shirt.blend models/camiseta.glb
+```
+
+El script usa la malla más grande que tenga un modificador Armature. De los pesos del rig sale la soltura de la tela: `raiz` queda sujeta y cada hueso más abajo en la cadena cae más suelto. Los huesos que empiezan con `manga` se tratan como mangas. Avisa si hay imágenes sin empaquetar.
 
 ## Archivos
 
-- `src/config.js`: modelo, textura, colores, nombre y número, física y `ajustes: false` para ocultar el panel.
-- `src/wiggle.js`: huesos y física.
-- `src/model.js`: carga y normalización del OBJ.
-- `src/fabric.js`: material y diseño proyectado cuando no hay textura.
-- `scripts/make-shirt.mjs`: genera la camiseta provisoria.
+- `src/config.js`: valores iniciales de la tela, exposición y `ajustes: false` para ocultar el panel.
+- `src/cloth.js`: simulación de tela y deformación de la malla en GPU.
+- `src/main.js`: escena, luces y puntero.
 - `vendor/`: three.js 0.180.0.
