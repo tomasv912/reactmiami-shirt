@@ -101,6 +101,15 @@ canvas.addEventListener('keydown', e => {
   if (d && cloth) { cloth.root.yawVel = THREE.MathUtils.clamp(cloth.root.yawVel + d, -9, 9); e.preventDefault() }
 })
 
+// ---------- Zoom con scroll: arriba acerca, abajo aleja ----------
+let zoom = 1
+canvas.addEventListener('wheel', e => {
+  e.preventDefault()
+  const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1)
+  // el pellizco del trackpad llega como wheel + ctrl, con deltas mucho más chicos
+  zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom, CONFIG.zoom)
+}, { passive: false })
+
 // ---------- Panel ----------
 if (!CONFIG.ajustes) $('ajustes').remove()
 else {
@@ -134,7 +143,9 @@ try {
   resize(); say('')
   const clock = new THREE.Clock()
   renderer.setAnimationLoop(() => {
-    cloth.update(Math.min(clock.getDelta(), 0.1), spin)
+    const dt = Math.min(clock.getDelta(), 0.1)
+    if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix() }
+    cloth.update(dt, spin)
     if (wire.visible) g.attributes.position.needsUpdate = true
     renderer.render(scene, camera)
   })
