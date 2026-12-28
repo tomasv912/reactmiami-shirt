@@ -6,7 +6,7 @@ const GRUPOS = {
     ['cuello', 'Rigidez cuello y puños', 0, 1, 0.01, ''], ['agarre', 'Radio de agarre', 2, 20, 0.5, 'cm'], ['recorrido', 'Tirón máximo', 5, 40, 1, 'cm']]],
   material: ['Material', [
     ['rugosidad', 'Rugosidad', 0, 1, 0.01, ''], ['trama', 'Trama', 0, 2, 0.01, ''], ['arrugas', 'Arrugas al plegar', 0, 1, 0.01, ''],
-    ['cuello', 'Relieve cuello y puños', 0, 4, 0.05, ''], ['vinilo', 'Relieve del vinilo', 0, 2, 0.01, ''], ['hilo', 'Rugosidad del hilo', 0, 1, 0.01, '']]],
+    ['cuello', 'Relieve cuello y puños', 0, 4, 0.05, ''], ['vinilo', 'Relieve del vinilo', 0, 2, 0.01, ''], ['hilo', 'Rugosidad del hilo', 0, 1, 0.01, ''], ['interior', 'Interior más claro', 0, 1, 0.01, '']]],
   luz: ['Luz', [
     ['hdri', 'HDRI', 0, 3, 0.01, ''], ['giro', 'Giro del HDRI', -180, 180, 1, '°'], ['area1', 'Luz 1', 0, 200, 1, 'W'], ['area2', 'Luz 2', 0, 200, 1, 'W'],
     ['relleno', 'Relleno frontal', 0, 10, 0.1, ''], ['exposicion', 'Exposición', -3, 3, 0.05, 'EV'], ['tono', 'Color', { neutro: 'Fiel a la marca', agx: 'AgX (Blender)' }]]],

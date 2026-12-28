@@ -74,7 +74,7 @@ function aplicar(grupo) {
   if (!grupo || grupo === 'material') {
     const m = V.material
     fino.uTela.value.set(CATALOGO.tela.repeticion, m.trama, CATALOGO.tramaEnImpreso, m.vinilo)
-    fino.uArr.value.set(CATALOGO.arrugas.repeticion, CATALOGO.arrugas.reposo, m.arrugas); fino.uFino.value.set(m.cuello, m.hilo, 0)
+    fino.uArr.value.set(CATALOGO.arrugas.repeticion, CATALOGO.arrugas.reposo, m.arrugas); fino.uFino.value.set(m.cuello, m.hilo, m.interior)
     for (const x of deTela) x.roughness = m.rugosidad
   }
   if (grupo === 'camara') resize()

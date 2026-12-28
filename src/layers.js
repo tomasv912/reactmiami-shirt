@@ -100,7 +100,8 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vPlantilla, vFino; ${tipo === 'hilo' ? 'attribute vec2 uv1;' : ''}`)
       // vFino: UV de Blender (v hacia arriba) girada 90°, como el nodo Mapping
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x)${tipo === 'stiff' ? ' * 10.0' : ''};`)
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+    s.fragmentShader = s.fragmentShader.replace('? 1.0 : 0.22;', '? 1.0 : 0.22 + uFino.z * 0.95;') // y con más luz
+      .replace('#include <common>', `#include <common>
       varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino;
       uniform vec4 uCaja, uZona, uBordado; uniform sampler2D uBordadoC, uBordadoN; // uBordado: lugar del escudo.
       // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
@@ -112,6 +113,7 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
       }`)
       .replace('#include <map_fragment>', `
         vec3 pintura = texture2D(uColor, vPlantilla).rgb;
+        if (!gl_FrontFacing) pintura = mix(pintura, vec3(1.0), uFino.z); // el revés de la tela, más claro
         diffuseColor.rgb = mix(pow((pintura + 0.055) / 1.055, vec3(2.4)), pintura / 12.92, lessThanEqual(pintura, vec3(0.04045)));
         ${tipo === 'tela' ? `vec3 impreso = gl_FrontFacing ? texture2D(uImpreso, vPlantilla).rgb : vec3(0.0);
         // La trama se apaga cuando cada punto ocupa menos de unos 3 píxeles: evita el moiré
