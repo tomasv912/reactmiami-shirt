@@ -5,21 +5,25 @@ import { LADO } from './layers.js'
 // Personalización sobre la camiseta. Cada impreso es una zona: con el cursor encima aparecen sus botones.
 const CLAVE = 'camiseta-propuesta-2'
 const de = (lista, id) => lista.find(o => o.id === id)
+const SPONSORS = [...C.sponsors, ...C.principales], marca = id => de(SPONSORS, id).marca
+const TRES = ['sponsor', 'sponsor2', 'sponsor3']
 const ciclo = (lista, x, d) => lista[(lista.indexOf(x) + d + lista.length) % lista.length]
 
 // ---------- Estado ----------
 // Un sponsor que no existe en su lugar (el símbolo, atrás) pasa a su versión completa
 function normalizar(e) {
   const v = C.versiones[e.version]
-  for (const l of ['sponsor', 'sponsor2']) if (!v[l][e[l]]) e[l] = de(C.sponsors, e[l]).marca
-  if (!v.miami[e.miamiLugar]) e.miamiLugar = 0
+  for (const l of TRES) if (v[l] && !v[l][e[l]]) e[l] = marca(e[l])
+  if (v.miami.length && !v.miami[e.miamiLugar]) e.miamiLugar = 0
   return e
 }
 function leer() {
   try { // lo guardado puede ser de un catálogo viejo
     const g = { ...C.inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }
-    const vale = C.versiones[g.version] && [['base', C.bases], ['sponsor', C.sponsors], ['sponsor2', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami]].every(([k, l]) => de(l, g[k]))
-    if (vale && de(C.sponsors, g.sponsor).marca !== de(C.sponsors, g.sponsor2).marca) return normalizar(g)
+    const vale = C.versiones[g.version] && C.versiones[g.volver] && g.volver !== 'react' && [['base', C.bases], ['sponsor', SPONSORS], ['sponsor2', C.sponsors], ['sponsor3', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami]].every(([k, l]) => de(l, g[k]))
+    // Databricks y Neon, siempre los dos
+    const [x, y, z] = TRES.map(l => vale && marca(g[l]))
+    if (vale && (g.version === 'react' ? x === 'react' && y !== z : x !== 'react' && x !== y)) return normalizar(g)
   } catch {}
   return { ...C.inicial }
 }
@@ -28,11 +32,11 @@ function leer() {
 function impresos(e) {
   const v = C.versiones[e.version], p = de(C.pechos, e.pecho), m = de(C.mangas, e.mangas)
   return [
-    ...m.cajas.map((caja, i) => ({ clave: 'mangas', parte: i, imagen: m.imagen, tinte: m.tinte, caja, zona: { ...caja, ancho: caja.ancho - 128, alto: m.alto ?? caja.alto } })), // sin el margen vacío del componente
+    ...m.cajas.map((caja, i) => ({ clave: 'mangas', parte: i, imagen: m.imagen, tinte: m.tinte, caja, zona: { ...caja, ancho: m.ancho ?? caja.ancho, alto: m.alto ?? caja.alto } })), // sin el margen vacío del componente
     { clave: 'pecho', imagen: C.marca, caja: p.marca },
     { clave: 'escudo', imagen: de(C.escudos, e.escudo).imagen, caja: p.escudo },
-    ...['sponsor', 'sponsor2'].map(l => ({ clave: l, imagen: de(C.sponsors, e[l]).imagen, caja: v[l][e[l]] })),
-    { clave: 'miami', imagen: de(C.miami, e.miami).imagen, caja: v.miami[e.miamiLugar], oculto: !e.miamiVisible },
+    ...TRES.filter(l => v[l]).map(l => ({ clave: l, imagen: de(SPONSORS, e[l]).imagen, caja: v[l][e[l]] })),
+    ...(v.miami.length ? [{ clave: 'miami', imagen: de(C.miami, e.miami).imagen, caja: v.miami[e.miamiLugar], oculto: !e.miamiVisible }] : []),
   ]
 }
 
@@ -59,7 +63,7 @@ const ICONOS = {
   ver: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5ZM10 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z',
   tapar: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5ZM10 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4ZM3.5 16.5l13-13',
 }
-const ZONAS = { sponsor: 'Sponsor', sponsor2: 'Segundo sponsor', pecho: 'Marca y escudo', escudo: 'Escudo', mangas: 'Mangas', miami: 'React Miami' }
+const ZONAS = { sponsor: 'Sponsor', sponsor2: 'Segundo sponsor', sponsor3: 'Tercer sponsor', pecho: 'Marca y escudo', escudo: 'Escudo', mangas: 'Mangas', miami: 'React Miami' }
 
 export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, precargar, refrescar }) {
   const estado = leer()
@@ -73,26 +77,45 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   }
   const elegir = d => {
     const k = activa.clave
-    if (k === 'sponsor' || k === 'sponsor2') {
-      const otro = k === 'sponsor' ? 'sponsor2' : 'sponsor', antes = estado[k], hay = C.versiones[estado.version][k]
+    if (k === 'sponsor') { // adelante: los sponsors y, después, React Miami
+      const antes = estado.sponsor, hay = C.versiones[estado.version === 'react' ? estado.volver : estado.version].sponsor
+      const nuevo = ciclo([...C.sponsors.filter(o => hay[o.id]), ...C.principales], de(SPONSORS, antes), d)
+      if (nuevo.marca === 'react' && estado.version !== 'react') { // entra React: el de adelante se va atrás, al lugar libre
+        estado.volver = estado.version; estado.version = 'react'
+        if (estado.volver === 'arriba') estado.sponsor3 = antes
+        else { estado.sponsor3 = estado.sponsor2; estado.sponsor2 = antes }
+      } else if (nuevo.marca !== 'react' && estado.version === 'react') { // sale React: vuelve el armado anterior
+        estado.version = estado.volver
+        if (marca(estado.sponsor2) === nuevo.marca) estado.sponsor2 = estado.sponsor3
+      } else if (nuevo.marca === marca(estado.sponsor2)) estado.sponsor2 = antes
+      estado.sponsor = nuevo.id
+    } else if (k === 'sponsor2' || k === 'sponsor3') {
+      const otro = estado.version !== 'react' ? 'sponsor' : k === 'sponsor2' ? 'sponsor3' : 'sponsor2', antes = estado[k], hay = C.versiones[estado.version][k]
       const nuevo = ciclo(C.sponsors.filter(o => hay[o.id]), de(C.sponsors, antes), d)
       // las dos marcas no se repiten: si la otra ya está puesta, se intercambian
-      if (nuevo.marca === de(C.sponsors, estado[otro]).marca) estado[otro] = antes
+      if (nuevo.marca === marca(estado[otro])) estado[otro] = antes
       estado[k] = nuevo.id
     } else { const l = { pecho: C.pechos, escudo: C.escudos, mangas: C.mangas, miami: C.miami }[k]; estado[k] = ciclo(l, de(l, estado[k]), d).id }
     cambiar()
   }
+  // El botón que está bajo el cursor pasa a manejar otra zona
+  const pasar = (x, y) => {
+    [grupos[x], grupos[y]] = [grupos[y], grupos[x]]
+    for (const k of [x, y]) { grupos[k].dataset.clave = k; grupos[k].setAttribute('aria-label', ZONAS[k]) }
+    activa = { clave: y, parte: 0 }
+  }
   const acciones = () => { // [icono, nombre, qué hace]
     const k = activa.clave, v = estado.version, l = []
     if (k === 'miami' && !estado.miamiVisible) return [['tapar', 'Mostrar', () => { estado.miamiVisible = true; cambiar() }]]
+    if (v === 'react' && (k === 'sponsor2' || k === 'sponsor3')) return [['voltear', 'Pasar al frente', () => { // reemplaza a React; el otro queda en su lugar
+      const c = activa.clave, otro = c === 'sponsor2' ? 'sponsor3' : 'sponsor2'
+      estado.version = otro === 'sponsor2' ? 'arriba' : 'abajo'; estado.sponsor = estado[c]; estado.sponsor2 = estado[otro]
+      pasar(c, 'sponsor'); cambiar('frente') }]]
     if (k === 'sponsor' && v === 'frente' || k === 'sponsor2') l.push(v === 'frente'
       ? ['voltear', 'Pasar a la espalda', () => {
         if (activa.clave === 'sponsor') {
           [estado.sponsor, estado.sponsor2] = [estado.sponsor2, estado.sponsor]
-          // el botón que está bajo el cursor pasa a manejar el sponsor de la espalda
-          const g = [grupos.sponsor2, grupos.sponsor]; [grupos.sponsor, grupos.sponsor2] = g
-          for (const k of ['sponsor', 'sponsor2']) { grupos[k].dataset.clave = k; grupos[k].setAttribute('aria-label', ZONAS[k]) }
-          activa = { clave: 'sponsor2', parte: 0 }
+          pasar('sponsor', 'sponsor2')
         }
         estado.version = 'arriba'; cambiar('espalda') }]
       : ['voltear', 'Pasar al frente', () => { estado.version = 'frente'; cambiar('frente') }])
@@ -108,7 +131,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   for (const [k, nombre] of Object.entries(ZONAS)) {
     const g = grupos[k] = document.createElement('div'); g.className = 'zona'; g.dataset.clave = k; g.setAttribute('role', 'group'); g.setAttribute('aria-label', nombre)
     // Con teclado: el foco abre la zona y la camiseta gira para mostrarla
-    g.addEventListener('focusin', e => { const k = g.dataset.clave; if (e.target.matches(':focus-visible') && activa?.clave !== k) { clave(k); mirar({ mangas: 'manga', miami: 'espalda', sponsor2: estado.version === 'frente' ? 'frente' : 'espalda' }[k] ?? 'frente') } })
+    g.addEventListener('focusin', e => { const k = g.dataset.clave; if (e.target.matches(':focus-visible') && activa?.clave !== k) { clave(k); mirar({ mangas: 'manga', miami: 'espalda', sponsor3: 'espalda', sponsor2: estado.version === 'frente' ? 'frente' : 'espalda' }[k] ?? 'frente') } })
     g.addEventListener('focusout', e => { if (!g.contains(e.relatedTarget) && !sobreBoton) cerrar(300) })
     g.addEventListener('pointerover', e => { if (e.target.closest('button')) { sobreBoton = true; clearTimeout(cierre) } })
     g.addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.zona button')) { sobreBoton = false; gracia = performance.now() + 350; cerrar(400) } })
@@ -158,6 +181,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   // Cada zona se ata a la tela en una grilla de puntos: el vértice de la malla más cercano a cada uno en la plantilla
   const NX = 5, NY = 4
   function ubicar() {
+    const hay = impresos(estado).map(i => i.clave); for (const k in grupos) grupos[k].hidden = !hay.includes(k) // sin lugar, tampoco con teclado
     if (!puntos) return
     const { uv, idx, wgt } = puntos
     zonas = impresos(estado).map(({ clave, parte = 0, caja, zona }) => {
@@ -227,14 +251,14 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   }
 
   // Para que el teclado encuentre los grupos aunque estén cerrados
-  for (const k in grupos) { activa = { clave: k }; botones() } activa = null
+  for (const k in grupos) { activa = { clave: k }; botones() } activa = null; ubicar()
 
   return {
     estado, apuntar, cuadro, cerrar: () => { if (!sobreBoton) cerrar(0) }, get activa() { return activa?.clave }, enPantalla: k => zonas.filter(z => z.clave === k).map(enPantalla).find(Boolean),
     medir(w, h) { tamano = [w, h] },
     conectar(t, geometria) {
       tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()
-      precargar([C.sponsors, C.miami, C.escudos, C.mangas].flat().map(o => o.imagen))
+      precargar([SPONSORS, C.miami, C.escudos, C.mangas].flat().map(o => o.imagen))
     },
   }
 }

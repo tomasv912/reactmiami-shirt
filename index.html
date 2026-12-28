@@ -38,6 +38,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 :is(summary,input,select,button):focus-visible{outline:1px solid #fff;outline-offset:-1px}
 #editor{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 .zona button{position:absolute;left:0;top:0;width:36px;height:36px;padding:8px;border:0;border-radius:50%;background:#000;color:#fff;cursor:pointer;touch-action:manipulation;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.zona[hidden]{display:none}
 .zona.abierta button{opacity:1;pointer-events:auto}
 .zona button:hover{background:#fff;color:#000}
 .zona button:focus-visible{outline:2px solid #fff;outline-offset:2px}
