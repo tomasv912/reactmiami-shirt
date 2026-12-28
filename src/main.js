@@ -3,6 +3,9 @@ import { GLTFLoader } from '../vendor/GLTFLoader.js'
 import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
 import { CONFIG } from './config.js'
 import { Cloth, drape } from './cloth.js'
+import { Capas, vestir } from './layers.js'
+import { CATALOGO } from './disenos.js'
+import { crearEditor, armarCapas } from './editor.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
@@ -12,7 +15,7 @@ try { Object.assign(params, JSON.parse(localStorage.getItem('camiseta-tela') || 
 let renderer
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }) }
 catch (err) { say('Este navegador no tiene WebGL activado'); throw err }
-renderer.toneMapping = THREE.AgXToneMapping // el mismo view transform que Blender
+renderer.toneMapping = CONFIG.tono === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping
 renderer.toneMappingExposure = CONFIG.exposicion
 RectAreaLightUniformsLib.init()
 
@@ -27,7 +30,7 @@ const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 40)
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), side: THREE.DoubleSide }))
     m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m)
   }
-  box(-4, 3.2, 4, 3.2, 3.2, 7); box(4.8, 1, 2.6, 1.6, 4.5, 2.6); box(0.5, 4.5, -4, 5, 1.6, 6); box(0, -4, 1, 6, 6, 0.12)
+  box(-4, 3.2, 4, 3.2, 3.2, 7); box(4.8, 1, 2.6, 1.6, 4.5, 2.6); box(0.5, 4.5, -4, 5, 1.6, 6); box(0, -4, 1, 6, 6, 0.12); box(0.6, 0.8, 7, 6, 6, 1.5)
   const pmrem = new THREE.PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(studio, 0.03).texture
   scene.environmentIntensity = 1
@@ -98,7 +101,7 @@ for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.add
 canvas.addEventListener('pointerleave', () => { if (!mode) { cloth?.touch(null); over = false } })
 canvas.addEventListener('keydown', e => {
   const d = { ArrowLeft: -1.8, ArrowRight: 1.8 }[e.key]
-  if (d && cloth) { cloth.root.yawVel = THREE.MathUtils.clamp(cloth.root.yawVel + d, -9, 9); e.preventDefault() }
+  if (d && cloth) { cloth.root.goal = null; cloth.root.yawVel = THREE.MathUtils.clamp(cloth.root.yawVel + d, -9, 9); e.preventDefault() }
 })
 
 // ---------- Zoom con scroll: arriba acerca, abajo aleja ----------
@@ -120,8 +123,20 @@ else {
   $('malla').addEventListener('change', e => { if (wire) wire.visible = e.target.checked })
 }
 
+// ---------- Propuestas ----------
+const capas = new Capas(renderer)
+let estado = { ...CATALOGO.inicial, zonas: {} }
+const componer = () => capas.componer(() => armarCapas(capas, estado), CATALOGO.acabados)
+  .then(listo => { if (listo && cloth) say('') }, err => { console.error(err); say(err.message) })
+if (CONFIG.editor) estado = crearEditor($('editor'), {
+  alCambiar: componer,
+  mirar: lado => { if (cloth && lado) cloth.root.goal = lado === 'espalda' ? Math.PI : 0 },
+})
+else $('propuesta').remove()
+
 // ---------- Arranque ----------
 try {
+  const compuesta = componer()
   const gltf = await new GLTFLoader().loadAsync(CONFIG.modelo, e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`))
   gltf.scene.updateMatrixWorld(true)
   let proxy = null; const meshes = []
@@ -134,13 +149,14 @@ try {
   cloth = new Cloth(proxy.geometry, params)
   for (const o of meshes) {
     cloth.bind(o.geometry)
-    const m = new THREE.Mesh(o.geometry, drape(o.material, cloth))
+    const m = new THREE.Mesh(o.geometry, vestir(drape(o.material, cloth), capas, CATALOGO, renderer))
     m.frustumCulled = false; scene.add(m)
   }
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(cloth.pos, 3)); g.setIndex(new THREE.BufferAttribute(cloth.tris, 1))
   wire = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true, transparent: true, opacity: 0.35, depthTest: false }))
   wire.frustumCulled = false; wire.visible = !!$('malla')?.checked; scene.add(wire)
-  resize(); say('')
+  await compuesta
+  resize(); if ($('estado').textContent.startsWith('Cargando')) say('')
   const clock = new THREE.Clock()
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.1)
@@ -151,4 +167,4 @@ try {
   })
 } catch (err) { console.error(err); say('No se pudo cargar la camiseta') }
 
-if (location.hostname === 'localhost') window.__app = { get cloth() { return cloth }, params, spin, camera }
+if (location.hostname === 'localhost') window.__app = { get cloth() { return cloth }, params, spin, camera, capas, componer, get estado() { return estado }, renderer }

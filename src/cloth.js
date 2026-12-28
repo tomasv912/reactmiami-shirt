@@ -210,7 +210,12 @@ export class Cloth {
   step(spin) {
     const { soltura, amortiguacion } = this.params, r = this.root, g = this.drag
     // Giro con peso: sigue al puntero sin saltos y frena solo
-    if (spin.active) r.yawVel += (clamp(spin.dx / STEP, -9, 9) - r.yawVel) * 0.22
+    if (spin.active) r.goal = null
+    if (r.goal != null) { // giro pedido desde el panel, por el camino más corto
+      const d = Math.atan2(Math.sin(r.goal - r.yaw), Math.cos(r.goal - r.yaw))
+      r.yawVel += (clamp(d * 4, -4.5, 4.5) - r.yawVel) * 0.12
+      if (Math.abs(d) < 0.004 && Math.abs(r.yawVel) < 0.02) r.goal = null
+    } else if (spin.active) r.yawVel += (clamp(spin.dx / STEP, -9, 9) - r.yawVel) * 0.22
     else r.yawVel *= Math.exp(-STEP * 1.9)
     spin.dx = 0
     r.yaw += r.yawVel * STEP
