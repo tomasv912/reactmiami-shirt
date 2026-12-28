@@ -4,10 +4,14 @@ import * as THREE from 'three'
 //  - Las aristas casi no se estiran: es lo que hace que se lea como tela y no como goma.
 //  - Cada partícula recuerda su pose; cuánto la respeta depende de `loose` (0 = sujeta, 1 = ruedo).
 //  - El aire frena mucho a la tela de frente y poco de canto.
+//  - Vuelve por su peso, como un péndulo, no como un elástico; la fricción interna apaga la vibración.
+//  - Cuello y puños (`rigid`) son piezas que se mueven enteras y conservan su forma.
+//  - La tela choca contra sí misma, para que los pliegues no se crucen.
 //  - Un torso invisible evita que el frente atraviese la espalda.
-const SUB = 8, STEP = 1 / 60, H = STEP / SUB
+const SUB = 8, STEP = 1 / 60, H = STEP / SUB, THICK = 0.05
 const mix = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep
 const V = THREE.Vector3
+const MA = new Float64Array(9), w1 = new V(), a1 = new V(), b1 = new V(), q1 = new THREE.Quaternion()
 
 export class Cloth {
   constructor(geometry, params) {
@@ -20,10 +24,11 @@ export class Cloth {
       remap.push(seen.get(k))
     }
     const n = this.n = src.length
-    this.rest = new Float32Array(n * 3); this.loose = new Float32Array(n); this.sleeve = new Float32Array(n)
+    this.rest = new Float32Array(n * 3); this.loose = new Float32Array(n); this.sleeve = new Float32Array(n); this.rigid = new Float32Array(n); this.fold = new Float32Array(n)
     src.forEach((s, i) => {
       this.rest.set([gp.getX(s), gp.getY(s), gp.getZ(s)], i * 3)
       this.loose[i] = geometry.attributes._loose.getX(s); this.sleeve[i] = geometry.attributes._sleeve.getX(s)
+      this.rigid[i] = geometry.attributes._rigid?.getX(s) ?? 0
     })
     this.pos = this.rest.slice(); this.old = this.rest.slice(); this.target = this.rest.slice(); this.before = this.rest.slice()
     this.vel = new Float32Array(n * 3); this.normal = new Float32Array(n * 3)
@@ -32,6 +37,7 @@ export class Cloth {
     this.tris = new Uint32Array(this.tris)
     this.buildConstraints()
     this.measure()
+    this.buildPieces()
 
     // Marcos por partícula: orientan la malla fina
     this.quat = new Float32Array(n * 4); this.inv = new Float32Array(n * 4)
@@ -61,6 +67,8 @@ export class Cloth {
       A.push(a); B.push(b); L.push(len(a, b)); C.push(0)
       if (opp.length === 2 && opp[0] !== opp[1]) { A.push(opp[0]); B.push(opp[1]); L.push(len(opp[0], opp[1])); C.push(1) }
     }
+    // Vecinos en una lista plana, ya multiplicados por 3
+    this.start = new Uint32Array(this.n + 1); this.adj.forEach((l, i) => { this.start[i + 1] = this.start[i] + l.length }); this.link = Uint32Array.from(this.adj.flat(), j => j * 3)
     // Orden mezclado para que el error no se acumule siempre hacia el mismo lado
     const order = A.map((_, i) => i); let s = 7
     for (let i = order.length - 1; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1);[order[i], order[j]] = [order[j], order[i]] }
@@ -82,6 +90,54 @@ export class Cloth {
     }
   }
 
+  // Grupos conexos de partículas rígidas: cuello, puño izquierdo, puño derecho
+  buildPieces() {
+    const seen = new Uint8Array(this.n), R = this.rest; this.pieces = []
+    for (let s = 0; s < this.n; s++) {
+      if (seen[s] || this.rigid[s] < 0.5) continue
+      const ids = [], queue = [s]; seen[s] = 1
+      while (queue.length) { const i = queue.pop(); ids.push(i); for (const j of this.adj[i]) if (!seen[j] && this.rigid[j] >= 0.5) { seen[j] = 1; queue.push(j) } }
+      if (ids.length < 6) continue
+      const c = [0, 0, 0]; for (const i of ids) for (let k = 0; k < 3; k++) c[k] += R[i * 3 + k] / ids.length
+      this.pieces.push({ ids: Uint32Array.from(ids), rel: Float32Array.from(ids.flatMap(i => [R[i * 3] - c[0], R[i * 3 + 1] - c[1], R[i * 3 + 2] - c[2]])), rot: new THREE.Quaternion() })
+    }
+  }
+
+  // Shape matching (Müller 2016): busca el giro que mejor explica la pieza y lleva cada punto hacia ahí
+  holdPiece(p, amount) {
+    const P = this.pos, { ids, rel, rot } = p, n = ids.length, A = MA.fill(0); let cx = 0, cy = 0, cz = 0
+    for (const i of ids) { cx += P[i * 3]; cy += P[i * 3 + 1]; cz += P[i * 3 + 2] }
+    cx /= n; cy /= n; cz /= n
+    for (let k = 0; k < n; k++) {
+      const o = ids[k] * 3, x = P[o] - cx, y = P[o + 1] - cy, z = P[o + 2] - cz
+      for (let c = 0; c < 3; c++) { const r = rel[k * 3 + c]; A[c * 3] += x * r; A[c * 3 + 1] += y * r; A[c * 3 + 2] += z * r }
+    }
+    for (let it = 0; it < 3; it++) {
+      const w = w1.set(0, 0, 0); let d = 1e-9
+      for (let c = 0; c < 3; c++) {
+        const a = a1.set(+(c === 0), +(c === 1), +(c === 2)).applyQuaternion(rot), b = b1.set(A[c * 3], A[c * 3 + 1], A[c * 3 + 2])
+        d += a.dot(b); w.add(a.cross(b))
+      }
+      w.multiplyScalar(1 / Math.abs(d)); const l = w.length(); if (l < 1e-6) break
+      rot.premultiply(q1.setFromAxisAngle(w.multiplyScalar(1 / l), l)).normalize()
+    }
+    for (let k = 0; k < n; k++) {
+      const o = ids[k] * 3, a = a1.fromArray(rel, k * 3).applyQuaternion(rot)
+      P[o] += (a.x + cx - P[o]) * amount; P[o + 1] += (a.y + cy - P[o + 1]) * amount; P[o + 2] += (a.z + cz - P[o + 2]) * amount
+    }
+  }
+
+  // Cuánto se está plegando la tela en cada punto: alimenta las arrugas finas del material
+  measureFolds() {
+    const P = this.pos, S = this.tmp ??= new Float32Array(this.n), C = this.cnt ??= new Uint8Array(this.n); S.fill(0); C.fill(0)
+    for (let c = 0; c < this.ca.length; c++) {
+      const i = this.ca[c], j = this.cb[c], a = i * 3, b = j * 3
+      const x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2], e = Math.max(0, 1 - Math.sqrt(x * x + y * y + z * z) / this.cl[c])
+      S[i] += e; S[j] += e; C[i]++; C[j]++
+    }
+    for (let i = 0; i < this.n; i++) this.fold[i] += (smooth(S[i] / C[i], 0.004, 0.07) * (1 - this.rigid[i]) - this.fold[i]) * 0.2
+  }
+
   computeNormals(P) {
     const N = this.normal, T = this.tris; N.fill(0)
     for (let i = 0; i < T.length; i += 3) {
@@ -90,7 +146,7 @@ export class Cloth {
       const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
       for (const o of [a, b, c]) { N[o] += x; N[o + 1] += y; N[o + 2] += z }
     }
-    for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l }
+    for (let i = 0; i < N.length; i += 3) { const l = Math.sqrt(N[i] * N[i] + N[i + 1] * N[i + 1] + N[i + 2] * N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l }
   }
 
   buildTangents() {
@@ -153,6 +209,7 @@ export class Cloth {
       const qx = this.quat[q], qy = this.quat[q + 1], qz = this.quat[q + 2], qw = this.quat[q + 3], x = this.rest[p], y = this.rest[p + 1], z = this.rest[p + 2]
       const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x)
       D[o] = this.pos[p] - (x + qw * tx + qy * tz - qz * ty); D[o + 1] = this.pos[p + 1] - (y + qw * ty + qz * tx - qx * tz); D[o + 2] = this.pos[p + 2] - (z + qw * tz + qx * ty - qy * tx)
+      D[o + 3] = this.fold[i]
       D[o + 4] = qx; D[o + 5] = qy; D[o + 6] = qz; D[o + 7] = qw
     }
     this.texture.needsUpdate = true
@@ -202,13 +259,40 @@ export class Cloth {
   update(dt, spin) {
     this.clock = Math.min(this.clock + dt, STEP * 3)
     let moved = false
+    if (this.idle && !spin.active) { this.clock = 0; return }
     while (this.clock >= STEP) { this.clock -= STEP; this.step(spin); moved = true }
     if (!moved) return
-    this.computeNormals(this.pos); this.frames(this.pos, this.quat, true); this.upload()
+    this.computeNormals(this.pos); this.frames(this.pos, this.quat, true); this.measureFolds(); this.upload()
+  }
+
+  // Pares de partículas que están cerca ahora pero no lo estaban en reposo. Se buscan una vez por paso.
+  findContacts() {
+    const P = this.pos, R = this.rest, n = this.n, S = 0.075, M = 4096
+    const head = this.head ??= new Int32Array(M), next = this.next ??= new Int32Array(n); head.fill(-1)
+    const A = this.hitA ??= new Uint32Array(6000), Z = this.hitB ??= new Uint32Array(6000), hash = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & (M - 1)
+    let c = 0
+    for (let i = 0; i < n; i++) {
+      const o = i * 3, X = Math.floor(P[o] / S), Y = Math.floor(P[o + 1] / S), W = Math.floor(P[o + 2] / S)
+      for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (let d = -1; d < 2; d++)
+        for (let j = head[hash(X + a, Y + b, W + d)]; j >= 0 && c < 6000; j = next[j]) {
+          const k = j * 3, x = P[o] - P[k], y = P[o + 1] - P[k + 1], z = P[o + 2] - P[k + 2]
+          if (x * x + y * y + z * z > S * S) continue
+          const u = R[o] - R[k], v = R[o + 1] - R[k + 1], w = R[o + 2] - R[k + 2]
+          if (u * u + v * v + w * w > 0.0144) { A[c] = o; Z[c++] = k }
+        }
+      const h = hash(X, Y, W); next[i] = head[h]; head[h] = i
+    }
+    return c
+  }
+
+  // Quieta y sin nadie tocándola, no hay nada que calcular
+  get idle() {
+    const r = this.root
+    return this.still > 40 && !this.drag && !this.hover && r.goal == null && Math.abs(r.yawVel) < 0.002 && Math.abs(r.pitchTo - r.pitch) < 0.0005
   }
 
   step(spin) {
-    const { soltura, amortiguacion } = this.params, r = this.root, g = this.drag
+    const { soltura, amortiguacion, rigidez = 0.4 } = this.params, r = this.root, g = this.drag
     // Giro con peso: sigue al puntero sin saltos y frena solo
     if (spin.active) r.goal = null
     if (r.goal != null) { // giro pedido desde el panel, por el camino más corto
@@ -232,25 +316,37 @@ export class Cloth {
     const h = this.hover; if (h) { h.motion.multiplyScalar(0.86); if (++h.age > 90) h.fade = (h.fade ?? 1) * 0.97; else h.fade = 1 }
 
     const P = this.pos, O = this.old, U = this.vel, N = this.normal, L = this.loose, B = this.before
-    const damp = mix(0.5, 5, amortiguacion), airN = mix(1.5, 7, amortiguacion), airT = airN * 0.12
-    const bend = 1 / mix(5000, 900, soltura) / (H * H), stretch = 1e-7 / (H * H)
+    const damp = mix(0.2, 2.4, amortiguacion), airN = mix(0.8, 5, amortiguacion), airT = airN * 0.15
+    const bend = 1 / mix(5000, 600, soltura) / (H * H), stretch = 1e-7 / (H * H)
+    const { ca, cb, cl, ck, core } = this, kb = 1 / (2 + bend), ks = 1 / (2 + stretch)
     const cos = Math.cos(-r.yaw), sin = Math.sin(-r.yaw)
     this.computeNormals(P)
     // Memoria local: cada punto tiende al desplazamiento de sus vecinos. Reparte los pliegues y deshace pellizcos.
-    const M = this.local ??= new Float32Array(n * 3), local = mix(900, 260, soltura)
+    const M = this.local ??= new Float32Array(n * 3), local = mix(260, 10, soltura)
+    // Fricción interna: iguala la velocidad con la de los vecinos. Mata el temblor, deja vivir los pliegues.
+    const F = this.mean ??= new Float32Array(n * 3), rub = mix(0.08, 0.34, amortiguacion)
     for (let i = 0, o = 0; i < n; i++, o += 3) {
-      const l = this.adj[i]
-      for (let k = 0; k < 3; k++) { let m = 0; for (const j of l) m += P[j * 3 + k] - B[j * 3 + k]; M[o + k] = m / l.length }
+      const from = this.start[i], to = this.start[i + 1], m = 1 / (to - from); let x = 0, y = 0, z = 0, a = 0, b = 0, c = 0
+      for (let k = from; k < to; k++) { const j = this.link[k]; x += U[j]; y += U[j + 1]; z += U[j + 2]; a += P[j] - B[j]; b += P[j + 1] - B[j + 1]; c += P[j + 2] - B[j + 2] }
+      F[o] = x * m; F[o + 1] = y * m; F[o + 2] = z * m; M[o] = a * m; M[o + 1] = b * m; M[o + 2] = c * m
     }
+    for (let i = 0; i < n * 3; i++) U[i] += (F[i] - U[i]) * rub
+    // Constantes por partícula: se calculan una vez por paso, no por subpaso
+    const KK = this.kk ??= new Float32Array(n), CC = this.cc ??= new Float32Array(n), DD = this.dd ??= new Float32Array(n), brake = 1 - Math.exp(-airN * H)
+    for (let i = 0; i < n; i++) {
+      const w = mix(48, mix(6, 3, soltura) * (1 + 0.4 * this.sleeve[i]), smooth(L[i], 0, 0.75) ** 0.45)
+      KK[i] = w * w; CC[i] = damp + (1 - smooth(L[i], 0, 0.35)) * 60; DD[i] = 1 / (1 + H * (CC[i] + airT) + H * H * (KK[i] + local))
+    }
+    let fast = 0
+    const contacts = this.findContacts(), A = this.hitA, Z = this.hitB, T2 = THICK * THICK
     for (let s = 1; s <= SUB; s++) {
       const f = s / SUB
       for (let i = 0, o = 0; i < n; i++, o += 3) {
-        const l = L[i], w = mix(48, mix(6.5, 2.6, soltura), smooth(l, 0, 0.75) ** 0.45), k = w * w, c = damp + (1 - smooth(l, 0, 0.35)) * 60
-        const vd = U[o] * N[o] + U[o + 1] * N[o + 1] + U[o + 2] * N[o + 2], den = 1 / (1 + H * (c + airT) + H * H * (k + local))
+        const k = KK[i], c = CC[i], den = DD[i], vd = (U[o] * N[o] + U[o + 1] * N[o + 1] + U[o + 2] * N[o + 2]) * brake
         for (let a = 0; a < 3; a++) {
           O[o + a] = P[o + a]
           const t = mix(B[o + a], T[o + a], f), tv = (T[o + a] - B[o + a]) / STEP
-          U[o + a] = (U[o + a] - vd * N[o + a] * (1 - Math.exp(-airN * H)) + H * (k * (t - P[o + a]) + local * (t + M[o + a] - P[o + a]) + c * tv)) * den
+          U[o + a] = (U[o + a] - vd * N[o + a] + H * (k * (t - P[o + a]) + local * (t + M[o + a] - P[o + a]) + c * tv)) * den
         }
       }
       if (h) for (const { i, w } of h.items) {
@@ -259,26 +355,35 @@ export class Cloth {
       }
       for (let i = 0; i < n * 3; i++) P[i] += U[i] * H
       if (g) for (const { i, w, from } of g.items) {
-        const o = i * 3, a = w * 0.5 * g.k
+        const o = i * 3, a = w * 0.3 * g.k
         P[o] += (from.x + g.now.x - P[o]) * a; P[o + 1] += (from.y + g.now.y - P[o + 1]) * a; P[o + 2] += (from.z + g.now.z - P[o + 2]) * a
       }
-      for (let c = 0; c < this.ca.length; c++) {
-        const a = this.ca[c] * 3, b = this.cb[c] * 3, x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]
-        const l = Math.sqrt(x * x + y * y + z * z) || 1e-9, m = (this.cl[c] - l) / l / (2 + (this.ck[c] ? bend : stretch))
+      for (let c = 0; c < ca.length; c++) {
+        const a = ca[c] * 3, b = cb[c] * 3, x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]
+        const l = Math.sqrt(x * x + y * y + z * z) || 1e-9, m = (cl[c] - l) / l * (ck[c] ? kb : ks)
         P[a] += x * m; P[a + 1] += y * m; P[a + 2] += z * m; P[b] -= x * m; P[b + 1] -= y * m; P[b + 2] -= z * m
       }
+      for (let c = 0; c < contacts; c++) {
+        const a = A[c], b = Z[c], x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2], q = x * x + y * y + z * z
+        if (q >= T2 || q < 1e-12) continue
+        const l = Math.sqrt(q), m = (THICK - l) / l * 0.4
+        P[a] += x * m; P[a + 1] += y * m; P[a + 2] += z * m; P[b] -= x * m; P[b + 1] -= y * m; P[b + 2] -= z * m
+      }
+      for (const p of this.pieces) this.holdPiece(p, rigidez)
       // Torso invisible (en el espacio que gira con la camiseta)
       for (let i = 0, o = 0; i < n; i++, o += 3) {
         const x = P[o] - r.off.x, z = P[o + 2] - r.off.z - Math.sin(r.pitch) * R[o + 1]
-        const u = (x * cos + z * sin) / this.W, v = (-x * sin + z * cos) / this.D, q = Math.hypot(u, v), min = this.core[i]
+        const u = (x * cos + z * sin) / this.W, v = (-x * sin + z * cos) / this.D, q = Math.sqrt(u * u + v * v), min = core[i]
         if (q < min && q > 1e-4) {
           const m = (min / q - 1) * 0.5, du = u * m * this.W, dv = v * m * this.D
           P[o] += du * cos - dv * sin; P[o + 2] += du * sin + dv * cos
         }
       }
       for (let i = 0; i < n * 3; i++) U[i] = (P[i] - O[i]) / H
-      for (let o = 0; o < n * 3; o += 3) { const v = Math.hypot(U[o], U[o + 1], U[o + 2]); if (v > 7) { const m = 7 / v; U[o] *= m; U[o + 1] *= m; U[o + 2] *= m } }
+      fast = 0
+      for (let o = 0; o < n * 3; o += 3) { const q = U[o] * U[o] + U[o + 1] * U[o + 1] + U[o + 2] * U[o + 2]; if (q > fast) fast = q; if (q > 49) { const m = 7 / Math.sqrt(q); U[o] *= m; U[o + 1] *= m; U[o + 2] *= m } }
     }
+    this.still = fast < 0.0004 ? (this.still ?? 0) + 1 : 0
   }
 }
 
@@ -289,24 +394,24 @@ export function drape(material, cloth, shade = true) {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       uniform highp sampler2D uCloth;
       attribute vec4 cIdx0, cIdx1, cWgt0, cWgt1;
-      ${shade ? 'attribute float _ao; varying float vAo;' : ''}
+      ${shade ? 'attribute float _ao; varying float vAo, vPliegue; float pliegue;' : ''}
       vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
       void clothAdd(float i, float w, vec3 p, vec3 n, inout vec3 op, inout vec3 on) {
         int k = int(i + 0.5), s = ${cloth.side};
         ivec2 c = ivec2((k % s) * 2, k / s);
         vec4 q = texelFetch(uCloth, c + ivec2(1, 0), 0);
-        op += w * (qrot(q, p) + texelFetch(uCloth, c, 0).xyz); on += w * qrot(q, n);
+        op += w * (qrot(q, p) + texelFetch(uCloth, c, 0).xyz); on += w * qrot(q, n);${shade ? ' pliegue += w * texelFetch(uCloth, c, 0).w;' : ''}
       }
       void clothAll(vec3 p, vec3 n, out vec3 op, out vec3 on) {
-        op = on = vec3(0.0);
+        op = on = vec3(0.0);${shade ? ' pliegue = 0.0;' : ''}
         for (int i = 0; i < 4; i++) { clothAdd(cIdx0[i], cWgt0[i], p, n, op, on); clothAdd(cIdx1[i], cWgt1[i], p, n, op, on); }
       }`)
       .replace('#include <beginnormal_vertex>', `vec3 clothP, objectNormal; clothAll(position, normal, clothP, objectNormal);
         #ifdef USE_TANGENT
           vec3 objectTangent = tangent.xyz;
         #endif`)
-      .replace('#include <begin_vertex>', shade ? 'vec3 transformed = clothP; vAo = _ao;' : 'vec3 clothN, transformed; clothAll(position, normal, transformed, clothN);')
-    if (shade) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
+      .replace('#include <begin_vertex>', shade ? 'vec3 transformed = clothP; vAo = _ao; vPliegue = pliegue;' : 'vec3 clothN, transformed; clothAll(position, normal, transformed, clothN);')
+    if (shade) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo, vPliegue;')
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
         { float o = pow(clamp(vAo, 0.0, 1.0), 1.6), inner = gl_FrontFacing ? 1.0 : 0.22; // el interior casi no recibe luz
           reflectedLight.indirectDiffuse *= o * inner; reflectedLight.indirectSpecular *= o * inner;

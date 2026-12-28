@@ -67,10 +67,19 @@ for o in meshes:
     o.data.color_attributes.remove(o.data.color_attributes['ao_bake'])
     o.data.attributes.new('_ao', 'FLOAT', 'POINT').data.foreach_set('value', values)
 
+# Zonas rígidas (cuello, tapeta y puños). Si el modelo trae un grupo de vértices 'rigido', manda ese;
+# si no, salen de la plantilla UV: banda de arriba y banda de abajo de las mangas.
+if 'rigido' not in shirt.vertex_groups:
+    g = shirt.vertex_groups.new(name='rigido'); uv = shirt.data.uv_layers.active.data; zona = set()
+    for l in shirt.data.loops:
+        x, y = uv[l.index].uv; y = 1 - y
+        if y > .966 or (y < .045 and x < .6): zona.add(l.vertex_index)
+    g.add(list(zona), 1.0, 'REPLACE')
+
 # Proxy de simulación
 proxy = shirt.copy(); proxy.data = shirt.data.copy(); proxy.name = 'proxy'; scene.collection.objects.link(proxy)
 solo(proxy); del proxy['rol']
-d = proxy.modifiers.new('d', 'DECIMATE'); d.ratio = 2600 / sum(len(p.vertices) - 2 for p in proxy.data.polygons); d.use_collapse_triangulate = True
+d = proxy.modifiers.new('d', 'DECIMATE'); d.ratio = 5000 / sum(len(p.vertices) - 2 for p in proxy.data.polygons); d.use_collapse_triangulate = True
 bpy.ops.object.modifier_apply(modifier='d')
 me = proxy.data
 me.materials.clear()
@@ -80,14 +89,16 @@ if 'custom_normal' in me.attributes: me.attributes.remove(me.attributes['custom_
 me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
 for e in me.edges: e.use_edge_sharp = False
 names = [g.name for g in proxy.vertex_groups]
-loose, sleeve = [], []
+loose, sleeve, rigid = [], [], []
 for v in me.vertices:
     g = [(names[x.group], x.weight) for x in v.groups if names[x.group] in depth]
     t = sum(w for _, w in g) or 1
     loose.append(sum(w * depth[n] for n, w in g) / t / deepest)
+    rigid.append(sum(x.weight for x in v.groups if names[x.group] == 'rigido'))
     sleeve.append(sum(w for n, w in g if n.lower().startswith('manga')) / t)
 me.attributes.new('_loose', 'FLOAT', 'POINT').data.foreach_set('value', loose)
 me.attributes.new('_sleeve', 'FLOAT', 'POINT').data.foreach_set('value', sleeve)
+me.attributes.new('_rigid', 'FLOAT', 'POINT').data.foreach_set('value', rigid)
 for o in (*meshes, proxy): o.vertex_groups.clear()
 shirt.name = 'camiseta'
 proxy['escena'] = json.dumps(dict(luces=lights))

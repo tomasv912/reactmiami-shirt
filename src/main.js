@@ -10,7 +10,7 @@ import { crearEditor, armarCapas } from './editor.js'
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
 const params = { ...CONFIG.tela }
-try { Object.assign(params, JSON.parse(localStorage.getItem('camiseta-tela') || '{}')) } catch {}
+if (CONFIG.ajustes) try { Object.assign(params, JSON.parse(localStorage.getItem('camiseta-tela') || '{}')) } catch {}
 
 let renderer
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }) }
@@ -116,7 +116,7 @@ canvas.addEventListener('wheel', e => {
 // ---------- Panel ----------
 if (!CONFIG.ajustes) $('ajustes').remove()
 else {
-  for (const k of Object.keys(CONFIG.tela)) {
+  for (const k of ['soltura', 'amortiguacion']) {
     $(k).value = params[k]
     $(k).addEventListener('input', () => { params[k] = +$(k).value; try { localStorage.setItem('camiseta-tela', JSON.stringify(params)) } catch {} })
   }
@@ -153,6 +153,7 @@ try {
     const material = drape(o.material, cloth)
     if (o.userData.rol === 'camiseta') vestir(material, capas, CATALOGO, renderer)
     else if (CONFIG.parche) material.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.parche), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 })
+    if (o.userData.rol !== 'camiseta') Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }) // apoyado encima, sin que la tela lo atraviese
     const m = new THREE.Mesh(o.geometry, material)
     m.frustumCulled = false; scene.add(m)
   }

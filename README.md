@@ -16,7 +16,7 @@ pip install bpy
 python scripts/exportar.py Miami-Shirt.blend models/camiseta.glb
 ```
 
-El script exporta las mallas visibles que tengan un modificador Armature. La más grande es la camiseta; las demás (el parche) conservan su propio material. De los pesos del rig sale la soltura de la tela: `raiz` queda sujeta y cada hueso más abajo en la cadena cae más suelto. Los huesos que empiezan con `manga` se tratan como mangas. Avisa si hay imágenes sin empaquetar.
+El script exporta las mallas visibles que tengan un modificador Armature. La más grande es la camiseta; las demás (el parche) conservan su propio material. De los pesos del rig sale la soltura de la tela: `raiz` queda sujeta y cada hueso más abajo en la cadena cae más suelto. Los huesos que empiezan con `manga` se tratan como mangas. El cuello y los puños son rígidos: si el modelo tiene un grupo de vértices `rigido`, se usa ese; si no, se detectan por su lugar en la plantilla UV. Avisa si hay imágenes sin empaquetar.
 
 ## Archivos
 

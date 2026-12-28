@@ -110,19 +110,20 @@ export class Capas {
 }
 
 // Suma color compuesto, tejido e impresos al material que venga de Blender
-export function vestir(material, capas, { tela, tramaEnImpreso, relieve }, renderer) {
+export function vestir(material, capas, { tela, arrugas, tramaEnImpreso, relieve }, renderer) {
   const antes = material.onBeforeCompile, clave = material.customProgramCacheKey()
   const cargar = url => { const t = new THREE.TextureLoader().load(url); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t }
   if (tela.base !== undefined) material.roughness = tela.base
   const uniforms = {
-    uColor: { value: capas.color.texture }, uImpreso: { value: capas.material.texture }, uTejidoN: { value: cargar(tela.normal) }, uTejidoR: { value: cargar(tela.roughness) },
+    uColor: { value: capas.color.texture }, uImpreso: { value: capas.material.texture }, uTejidoN: { value: cargar(tela.normal) }, uTejidoR: { value: cargar(tela.roughness) }, uArrugas: { value: cargar(arrugas.normal) },
+    uArr: { value: new THREE.Vector3(arrugas.repeticion, arrugas.reposo, arrugas.pliegue) },
     uTela: { value: new THREE.Vector4(tela.repeticion, tela.intensidad, tramaEnImpreso, relieve) },
   }
   material.onBeforeCompile = (s, r) => {
     antes(s, r); Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPlantilla;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvPlantilla = uv;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vPlantilla; uniform sampler2D uColor, uImpreso, uTejidoN, uTejidoR; uniform vec4 uTela;`)
+      varying vec2 vPlantilla; uniform sampler2D uColor, uImpreso, uTejidoN, uTejidoR, uArrugas; uniform vec4 uTela; uniform vec3 uArr;`)
       .replace('#include <map_fragment>', `
         vec3 pintura = texture2D(uColor, vPlantilla).rgb;
         diffuseColor.rgb = mix(pow((pintura + 0.055) / 1.055, vec3(2.4)), pintura / 12.92, lessThanEqual(pintura, vec3(0.04045)));
@@ -140,6 +141,7 @@ export function vestir(material, capas, { tela, tramaEnImpreso, relieve }, rende
           vec3 T = a * ux.x + b * uy.x, B = -(a * ux.y + b * uy.y); // +Y del normal map = arriba en la imagen
           float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
           vec2 n = (texture2D(uTejidoN, vPlantilla * uTela.x).xy * 2.0 - 1.0) * uTela.y * trama;
+          n += (texture2D(uArrugas, vPlantilla * uArr.x).xy * 2.0 - 1.0) * (uArr.y + uArr.z * clamp(vPliegue, 0.0, 1.0));
           // Borde del impreso: pendiente de su cobertura
           const float e = 1.25 / 2048.0;
           vec2 g = vec2(texture2D(uImpreso, vPlantilla + vec2(e, 0.0)).r - texture2D(uImpreso, vPlantilla - vec2(e, 0.0)).r,

@@ -51,5 +51,8 @@ export const CATALOGO = {
   // `celdas` = puntos de la trama por lado en la imagen, `base` = roughness general (sacar cuando venga el de Blender).
   tela: { normal: D + 'tejido-normal.png', roughness: D + 'tejido-roughness.jpg', celdas: 8, repeticion: 56, intensidad: 0.8, base: 0.95 },
 
+  // Arrugas finas: `reposo` siempre visibles, `pliegue` se suman donde la tela se comprime al moverse
+  arrugas: { normal: D + 'arrugas-normal.png', repeticion: 3, reposo: 0.03, pliegue: 0.28 },
+
   inicial: { base: 'franjas', sponsor: 'norte', dorsal: 'miami10' },
 }
