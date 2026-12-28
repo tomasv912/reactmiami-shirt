@@ -160,7 +160,7 @@ const componer = () => capas.componer(() => armarCapas(capas, estado), CATALOGO.
 if (CONFIG.editor) estado = crearEditor($('editor'), {
   alCambiar: componer,
   precargar: urls => capas.precargar(urls),
-  mirar: lado => { if (tela && lado) tela.girar(lado === 'espalda' ? Math.PI : 0) },
+  mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1 }[lado] ?? 0) },
 })
 else $('editor').remove()
 
