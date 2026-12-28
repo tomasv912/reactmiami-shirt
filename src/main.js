@@ -85,6 +85,18 @@ function aplicar(grupo) {
 let tela = null, editor = null, half = new THREE.Vector3(0.8, 0.95, 0.4)
 const spin = { active: false, dx: 0, dy: 0 }
 
+// ---------- Encuadre: scroll acerca o aleja, Shift + arrastrar mueve la cámara ----------
+let zoom = 1
+const vista = new THREE.Vector2(), destino = new THREE.Vector2()
+const encuadrar = () => { // cuanto más cerca, más lejos se puede ir; alejado vuelve solo al centro
+  const k = Math.max(0, 1 - 1 / zoom) * 1.2
+  destino.x = THREE.MathUtils.clamp(destino.x, -half.x * k, half.x * k); destino.y = THREE.MathUtils.clamp(destino.y, -half.y * k, half.y * k); refrescar()
+}
+const desplazar = (px, py) => { // lo que está bajo el cursor acompaña a la mano
+  const u = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (canvas.clientHeight * camera.zoom)
+  destino.x -= px * u; destino.y += py * u; encuadrar()
+}
+
 // ---------- Tamaño y resolución ----------
 let calidad = 1 // baja sola si la placa no llega a 60 cuadros
 function resize() {
@@ -95,8 +107,8 @@ function resize() {
   camera.aspect = w / h; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(12 / V.camara.lente)) // sensor de 24 mm de alto
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
   const distancia = Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z
-  camera.position.set(0, 0, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
-  camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); editor?.medir(w, h); refrescar()
+  camera.position.set(vista.x, vista.y, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
+  camera.updateProjectionMatrix(); editor?.medir(w, h); refrescar()
 }
 const watchSize = new ResizeObserver(resize); watchSize.observe(canvas)
 
@@ -110,6 +122,11 @@ const aim = e => {
 }
 canvas.addEventListener('pointerdown', e => {
   if (!tela || mode || e.button) return
+  canvas.classList.add('raton') // el borde de foco es solo para quien llega con el teclado
+  if (e.shiftKey) {
+    canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
+    tela.touch(null); over = false; editor?.cerrar(); mode = 'mover'; canvas.style.cursor = 'grabbing'; return
+  }
   const hit = aim(e)
   canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
   tela.touch(null)
@@ -122,6 +139,8 @@ canvas.addEventListener('pointermove', e => {
   if (!tela) return
   if (mode && e.pointerId !== id) return
   if (mode === 'rotar') { spin.dx += (e.clientX - x) * 0.008; spin.dy += (e.clientY - y) * 0.003; x = e.clientX; y = e.clientY; return }
+  if (mode === 'mover') { desplazar(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; return }
+  if (!mode && e.shiftKey) { tela.touch(null); over = false; canvas.style.cursor = 'move'; return }
   const hit = aim(e)
   if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) tela.moveDrag(tmp); return }
   canvas.style.cursor = hit ? 'grab' : 'ew-resize'
@@ -140,18 +159,21 @@ const release = e => {
 }
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release)
 canvas.addEventListener('pointerleave', e => { if (!mode) { if (e.pointerType === 'mouse' && !e.relatedTarget?.closest?.('.zona')) editor?.cerrar(); tela?.touch(null); over = false } })
+for (const t of ['keydown', 'keyup']) addEventListener(t, e => { if (e.key === 'Shift' && !mode) canvas.style.cursor = t === 'keydown' ? 'move' : '' })
+canvas.addEventListener('blur', () => canvas.classList.remove('raton'))
 canvas.addEventListener('keydown', e => {
+  const m = e.shiftKey && { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]
+  if (m) { desplazar(...m); e.preventDefault(); return }
   const d = { ArrowLeft: -1.8, ArrowRight: 1.8 }[e.key]
   if (d && tela) { tela.impulso(d); e.preventDefault() }
 })
 
-// ---------- Zoom con scroll: arriba acerca, abajo aleja ----------
-let zoom = 1
+// Scroll: arriba acerca, abajo aleja
 canvas.addEventListener('wheel', e => {
   e.preventDefault()
-  const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1)
+  const px = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1)
   // el pellizco del trackpad llega como wheel + ctrl, con deltas mucho más chicos
-  zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom, CONFIG.zoom); refrescar()
+  zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom, CONFIG.zoom); encuadrar()
 }, { passive: false })
 
 // ---------- Propuestas ----------
@@ -229,6 +251,7 @@ try {
   }
   const cuadro = (dt, pasos) => {
     if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
+    if (vista.distanceToSquared(destino) > 1e-9) { vista.lerp(destino, 1 - Math.exp(-dt * 18)); camera.position.x = vista.x; camera.position.y = vista.y; camera.updateMatrixWorld(); refrescar() }
     if (tela.avanzar(dt, spin, pasos)) refrescar()
     destello(dt); editor?.cuadro(dt)
     if (!pintar) return false

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
-<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; con el cursor encima de un sponsor, el escudo, la marca, las mangas o React Miami aparecen los botones para cambiarlo, moverlo u ocultarlo. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; con el cursor encima de un sponsor, el escudo, la marca, las mangas o React Miami aparecen los botones para cambiarlo, moverlo u ocultarlo. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400&display=swap">
@@ -13,7 +13,7 @@
 html,body{height:100%}
 body{margin:0;overflow:hidden;background:#000;color:#fff;font:400 14px/20px Geist,system-ui,sans-serif}
 #escena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
-#escena:focus-visible{outline:1px solid #fff;outline-offset:-1px}
+#escena:focus-visible:not(.raton){outline:1px solid #fff;outline-offset:-1px}
 #ajustes{position:fixed;right:8px;top:4px;width:272px;max-height:calc(100% - 8px);display:flex;flex-direction:column}
 #ajustes[open]{background:#000}
 #ajustes::details-content{overflow:auto;scrollbar-width:thin;scrollbar-color:#fff #000}
@@ -49,7 +49,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<canvas id="escena" tabindex="0" role="application" aria-label="Camiseta 3D. Flechas izquierda y derecha para rotarla."></canvas>
+<canvas id="escena" tabindex="0" role="application" aria-label="Camiseta 3D. Flechas izquierda y derecha para rotarla; con Shift, las flechas mueven la cámara."></canvas>
 <div id="editor"></div>
 <details id="ajustes">
   <summary>Ajustes</summary>
