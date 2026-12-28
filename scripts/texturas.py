@@ -2,7 +2,7 @@
 
     python scripts/texturas.py Miami-Shirt.blend disenos/miami      (requiere: pip install bpy numpy pillow)
 """
-import bpy, io, os, subprocess, sys, tempfile
+import bpy, io, sys
 import numpy as np
 from PIL import Image
 
@@ -16,10 +16,7 @@ lineal = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 chica = lambda a: a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, -1).mean((1, 3)).squeeze()
 guardar = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255).round().astype(np.uint8)).save(f'{out}/{n}', optimize=True)
 
-# Diseño (con márgenes y máscara de vinilo) y parche
-with tempfile.TemporaryDirectory() as t:
-    open(t + '/base.png', 'wb').write(crudo(nodo('Remera_quads', 'Image Texture')))
-    subprocess.run(['python3', os.path.dirname(os.path.abspath(__file__)) + '/preparar.py', t + '/base.png', out + '/base-2'], check=True)
+# Parche. El diseño no sale de acá: viene de Figma y pasa por preparar.py
 open(out + '/parche.png', 'wb').write(crudo(nodo('Tag', 'Image Texture')))
 
 # Stiff: Blender usa el normal map como altura de un Bump. Acá se calcula el normal equivalente. RG = normal, B = roughness

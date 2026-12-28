@@ -6,12 +6,18 @@ export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
   // Las dos se generan con scripts/preparar.py. `tinta`: color para sponsors en blanco y dorsales.
   bases: [
-    { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-2-impreso.png', acabado: 'mate', tinta: '#fff3de' },
+    { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', tinta: '#fff3de' },
   ],
 
-  // Impresos en PNG aparte, para cuando no vengan dibujados en la base:
-  //   { id, nombre, imagen, posicion: { x, y, ancho }, acabado, colorFijo }
-  sponsors: [],
+  // Lugares de los impresos, tomados de las capas ocultas del frame "UV" de Figma (x2: allá mide 2048).
+  // `x`, `y` = centro. La imagen entra completa en ancho x alto. Cada opción: { id, nombre, imagen, acabado?, tinte? }
+  lugares: [
+    { clave: 'marca', titulo: 'Marca', lado: 'frente', x: 611, y: 924, ancho: 152, alto: 80, opciones: [] },
+    { clave: 'escudo', titulo: 'Escudo', lado: 'frente', x: 1327, y: 924, ancho: 154, alto: 154, opciones: [] },
+    { clave: 'sponsor', titulo: 'Sponsor', lado: 'frente', x: 961, y: 1326, ancho: 1056, alto: 167, opciones: [] },
+    { clave: 'sponsor2', titulo: 'Sponsor 2', lado: 'frente', x: 961, y: 1522, ancho: 578, alto: 163, opciones: [] },
+    { clave: 'espalda', titulo: 'Espalda', lado: 'espalda', x: 2755, y: 2304, ancho: 962, alto: 303, opciones: [] }, // no está en el frame: sale del diseño anterior
+  ],
   dorsales: [],
 
   // roughness y metalness de cada acabado. `sublimado` solo tiñe: conserva el material de la tela.
@@ -31,5 +37,5 @@ export const CATALOGO = {
   // Arrugas finas: `reposo` siempre visibles; las del movimiento se regulan en el panel
   arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 },
 
-  inicial: { base: 'base-2' },
+  inicial: { base: 'base-1' },
 }

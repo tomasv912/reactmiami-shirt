@@ -75,8 +75,8 @@ export class Capas {
   }
 
   async imagen(url, lugar, extra) {
-    const map = await this.textura(url), w = lugar.ancho
-    return { map, x: lugar.x, y: lugar.y, w, h: w * map.image.height / map.image.width, giro: lugar.giro, ...extra }
+    const map = await this.textura(url), r = map.image.height / map.image.width, w = Math.min(lugar.ancho, (lugar.alto ?? Infinity) / r)
+    return { map, x: lugar.x, y: lugar.y, w, h: w * r, giro: lugar.giro, ...extra }
   }
 
   // `armar` devuelve la lista de capas de abajo hacia arriba. Si llega un pedido nuevo, el viejo se descarta.

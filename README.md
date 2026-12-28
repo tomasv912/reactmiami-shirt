@@ -8,7 +8,7 @@ python3 -m http.server 8000
 
 ## Actualizar el modelo desde Blender
 
-El .blend manda: geometría, materiales, luces, HDRI y texturas salen de ahí. Las imágenes tienen que estar empaquetadas (File > External Data > Pack Resources).
+El .blend manda: geometría, materiales, luces, HDRI y texturas salen de ahí; el diseño viene de Figma. Las imágenes tienen que estar empaquetadas (File > External Data > Pack Resources).
 
 ```bash
 pip install bpy numpy pillow
@@ -37,8 +37,8 @@ Se exportan las mallas visibles con modificador Armature. La más grande es la c
 Todo lo que el cliente puede elegir está en `src/disenos.js`. Las posiciones y tamaños van en píxeles de la plantilla de 4096.
 
 - `plantilla/plantilla-uv.svg` y `.png`: plantilla para diseñar. Los bordes con la misma letra se cosen entre sí y las muescas (A1, A2, A3) marcan los puntos que coinciden. Dejá unos 24 px de sangrado fuera de cada pieza.
-- **Bases:** una imagen a todo color por diseño (hasta 4096 × 4096). Pasala por `python scripts/preparar.py "Base.png" disenos/miami/nombre`: extiende los colores hacia las costuras y separa los logos en crema para darles acabado de vinilo. Con más de una opción en la lista aparecen las flechas.
-- **Sponsors y escudos:** PNG recortado y transparente. En blanco toman la `tinta` de la base; con `colorFijo: true` conservan sus colores.
+- **Bases:** el frame "UV" de Figma exportado a 2x (4096 × 4096), sin logos. Pasala por `python scripts/preparar.py "Base.png" disenos/miami/nombre`: extiende los colores hacia las costuras y separa los logos en crema para darles acabado de vinilo. Con más de una opción en la lista aparecen las flechas.
+- **Marca, escudo, sponsors y espalda:** PNG recortado y transparente, en `lugares`. Cada lugar tiene su centro y su caja, tomados de las capas ocultas del frame "UV" de Figma (multiplicadas por 2); la imagen entra completa en la caja.
 - **Tipografía:** dos imágenes en grilla, letras y números. El ancho de cada carácter se mide solo.
 - **Acabados:** sublimado, vinilo mate, vinilo brillante y metalizado.
 

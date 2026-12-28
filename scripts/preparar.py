@@ -1,6 +1,6 @@
 """Prepara una base exportada sobre la plantilla para usarla en la web.
 
-    python scripts/preparar.py "Base - 2.png" disenos/miami/base-2
+    python scripts/preparar.py "UV.png" disenos/miami/base-1
 
 Genera <salida>.webp con los colores extendidos hacia los márgenes (así no aparece blanco en las costuras)
 y <salida>-impreso.png con lo que está en crema (logos), para darle acabado de vinilo.
