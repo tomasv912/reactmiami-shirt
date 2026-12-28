@@ -1,6 +1,15 @@
 // Catálogo: lo que el cliente puede elegir. Posiciones y tamaños en píxeles de la plantilla de 4096.
-// Cada lista con más de una opción aparece en pantalla con sus flechas.
+// Se elige sobre la camiseta: al pasar el cursor por un impreso aparecen sus botones.
 const D = './disenos/miami/', T = './disenos/tela/'
+
+// De la caja de Figma a la plantilla de 4096: centro y tamaño. `borde`: lo que la imagen sobresale (el aro del escudo).
+const caja = (x, y, w, h, borde = 0) => ({ x: (x + w / 2) * 2, y: (y + h / 2) * 2, ancho: (w + borde * 2) * 2, alto: (h + borde * 2) * 2 })
+const MIAMI_ABAJO = caja(1131, 1012, 481.2, 151.6), MIAMI_ARRIBA = caja(1226, 238, 291, 92)
+const SOLO = { // un solo sponsor adelante
+  databricks: caja(216.5, 654, 527.8, 83.3), 'databricks-texto': caja(216.5, 645, 527.9, 102.7), 'databricks-simbolo': caja(396, 617, 172.1, 185.5),
+  neon: caja(299.9, 656.9, 361.1, 101.6), 'neon-simbolo': caja(391, 617, 181, 185),
+}
+const PATRON = [caja(326, 1328, 128.5, 647), caja(988, 1328, 128.5, 647)], LOGO = [caja(204, 1203, 371.3, 647), caja(866, 1203, 371.3, 647)]
 
 export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
@@ -9,55 +18,53 @@ export const CATALOGO = {
     { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', tinta: '#fff3de' },
   ],
 
-  // Las medidas salen del archivo de Figma (x2: allá la plantilla mide 2048). `x`, `y` = centro.
-  // `ancho`, `alto` = tamaño de diseño; si el lugar es más chico, entra completo sin deformarse.
-  // `ySolo`: altura cuando es el único sponsor del frente. Los de la misma `marca` no se repiten en los dos lugares.
+  // Medidas de la sección "Location" de Figma: caja(x, y, ancho, alto) tal como figura en el frame de 2048.
+  // `lugares` = dónde va cada opción según la versión. Si una opción no está, en ese lugar no se ofrece.
   sponsors: [
-    { id: 'databricks', nombre: 'Databricks', marca: 'databricks', imagen: D + 'databricks.png', ancho: 1056, alto: 167, ySolo: 1326 },
-    { id: 'databricks-texto', nombre: 'Databricks texto', marca: 'databricks', imagen: D + 'databricks-texto.png', ancho: 1036, alto: 202, ySolo: 1417 },
-    { id: 'databricks-simbolo', nombre: 'Databricks símbolo', marca: 'databricks', imagen: D + 'databricks-simbolo.png', ancho: 468, alto: 504, ySolo: 1473 },
-    { id: 'neon', nombre: 'Neon', marca: 'neon', imagen: D + 'neon.png', ancho: 578, alto: 164, ySolo: 1326 },
-    { id: 'neon-simbolo', nombre: 'Neon símbolo', marca: 'neon', imagen: D + 'neon-simbolo.png', ancho: 468, alto: 478, ySolo: 1473 },
-    { id: 'ninguno', nombre: 'Ninguno' },
+    { id: 'databricks', marca: 'databricks', imagen: D + 'databricks.png' },
+    { id: 'databricks-texto', marca: 'databricks', imagen: D + 'databricks-texto.png' },
+    { id: 'databricks-simbolo', marca: 'databricks', imagen: D + 'databricks-simbolo.png' },
+    { id: 'neon', marca: 'neon', imagen: D + 'neon.png' },
+    { id: 'neon-simbolo', marca: 'neon', imagen: D + 'neon-simbolo.png' },
+  ],
+  versiones: { // `miami`: lugares posibles; el primero es el de arranque
+    frente: {
+      sponsor: { databricks: caja(216.5, 621.1, 527.8, 83.3), neon: caja(335.9, 621.3, 289, 81.3) },
+      sponsor2: { databricks: caja(216.5, 718.4, 527.8, 83.3), neon: caja(335.9, 720.2, 289, 81.3) },
+      miami: [MIAMI_ABAJO, MIAMI_ARRIBA],
+    },
+    arriba: {
+      sponsor: SOLO,
+      sponsor2: { databricks: caja(1197.9, 289, 360, 57), 'databricks-texto': caja(1197.9, 283, 360, 70), neon: caja(1254.9, 291, 246, 69) },
+      miami: [MIAMI_ABAJO],
+    },
+    abajo: {
+      sponsor: SOLO,
+      sponsor2: { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto': caja(1197.9, 985, 360, 70), neon: caja(1254.9, 993, 246, 69) },
+      miami: [MIAMI_ARRIBA],
+    },
+  },
+  miami: [
+    { id: 'rosa', imagen: D + 'react-miami-rosa.png' },
+    { id: 'negra', imagen: D + 'react-miami-negra.png' },
+    { id: 'lisa', imagen: D + 'react-miami.png' },
   ],
 
-  // Dónde va cada sponsor y dónde queda React Miami. Sin `miami`, el sponsor de la espalda ocupa su lugar.
-  versiones: [
-    { id: 'frente', nombre: 'Los dos al frente', lado: 'frente',
-      sponsor: { x: 961, y: 1326, ancho: 1056, alto: 167 }, sponsor2: { x: 961, y: 1522, ancho: 1056, alto: 167 } },
-    { id: 'espalda-abajo', nombre: 'Espalda abajo', lado: 'espalda',
-      sponsor: { x: 961, ancho: 1056, alto: 504 }, sponsor2: { x: 2743, y: 2077, ancho: 1056, alto: 300 }, miami: null },
-    { id: 'espalda-arriba', nombre: 'Espalda arriba', lado: 'espalda',
-      sponsor: { x: 961, ancho: 1056, alto: 504 }, sponsor2: { x: 2743, y: 700, ancho: 1000, alto: 300 } }, // altura a ojo: no está en Figma
-  ],
-  miami: { x: 2743, y: 2200, ancho: 964, alto: 304, opciones: [
-    { id: 'rosa', nombre: 'Sombra rosa', imagen: D + 'react-miami-rosa.png' },
-    { id: 'negra', nombre: 'Sombra negra', imagen: D + 'react-miami-negra.png' },
-    { id: 'lisa', nombre: 'Sin sombra', imagen: D + 'react-miami.png' },
-    { id: 'oculto', nombre: 'Oculto' },
-  ] },
-
-  marca: { imagen: D + 'marca.png', ancho: 156, alto: 84 },
+  marca: D + 'marca.png',
   pechos: [
-    { id: 'horizontal', nombre: 'Separados', marca: { x: 611, y: 924 }, escudo: { x: 1327, y: 924 } },
-    { id: 'vertical', nombre: 'Al centro', marca: { x: 969, y: 887 }, escudo: { x: 969, y: 1090 } },
+    { id: 'horizontal', marca: caja(267.3, 442, 76.2, 40), escudo: caja(624.9, 423.5, 77, 77, 3) },
+    { id: 'vertical', marca: caja(447.2, 402, 76.2, 40), escudo: caja(446.8, 485, 77, 77, 3) },
   ],
-  escudo: { ancho: 166, alto: 166, opciones: [
-    { id: 'rosa', nombre: 'Rosa', imagen: D + 'escudo-rosa.png' },
-    { id: 'verde', nombre: 'Verde', imagen: D + 'escudo-verde.png' },
-    { id: 'negro-rosa', nombre: 'Negro y rosa', imagen: D + 'escudo-negro-rosa.png' },
-    { id: 'rosa-verde', nombre: 'Rosa y verde', imagen: D + 'escudo-rosa-verde.png' },
-    { id: 'negro', nombre: 'Negro sobre blanco', imagen: D + 'escudo-negro.png' },
-    { id: 'blanco', nombre: 'Blanco sobre negro', imagen: D + 'escudo-blanco.png' },
-  ] },
+  escudos: ['rosa', 'verde', 'negro-rosa', 'rosa-verde', 'negro', 'blanco'].map(id => ({ id, imagen: D + `escudo-${id}.png` })),
 
-  mangas: { x: [780.5, 2104.5], y: 3303, opciones: [
-    { id: 'patron', nombre: 'Patrón crema', imagen: D + 'manga-patron.png', ancho: 261 },
-    { id: 'patron-negro', nombre: 'Patrón negro', imagen: D + 'manga-patron.png', ancho: 261, tinte: '#000000' },
-    { id: 'logo', nombre: 'Logo crema', imagen: D + 'manga-logo.png', ancho: 747 },
-    { id: 'logo-negro', nombre: 'Logo negro', imagen: D + 'manga-logo.png', ancho: 747, tinte: '#000000' },
-  ] },
-  dorsales: [],
+  mangas: [ // una caja por manga; `alto` = lo que ocupa el dibujo, para el cursor
+    { id: 'patron', imagen: D + 'manga-patron.png', alto: 926, cajas: PATRON },
+    { id: 'patron-negro', imagen: D + 'manga-patron.png', tinte: '#000000', alto: 926, cajas: PATRON },
+    { id: 'logo', imagen: D + 'manga-logo.png', alto: 380, cajas: LOGO },
+    { id: 'logo-negro', imagen: D + 'manga-logo.png', tinte: '#000000', alto: 380, cajas: LOGO },
+    { id: 'color', imagen: D + 'manga-color.png', alto: 380, cajas: LOGO },
+    { id: 'palmeras', imagen: D + 'manga-palmeras.png', alto: 380, cajas: [caja(220, 1203, 312, 647), caja(882, 1203, 312, 647)] },
+  ],
 
   // roughness y metalness de cada acabado. `sublimado` solo tiñe: conserva el material de la tela.
   acabados: {
@@ -66,7 +73,6 @@ export const CATALOGO = {
     brillante: { roughness: 0.16, metalness: 0 },
     metalizado: { roughness: 0.28, metalness: 1 },
   },
-  acabadoTexto: 'mate',
   tramaEnImpreso: 0.12, // cuánta trama se nota debajo de un vinilo
 
   // Tela. `repeticion` = veces que entra en el ancho de la plantilla, `celdas` = puntos de la trama por lado
@@ -76,5 +82,5 @@ export const CATALOGO = {
   // Arrugas finas: `reposo` siempre visibles; las del movimiento se regulan en el panel
   arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 },
 
-  inicial: { base: 'base-1', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa' },
+  inicial: { base: 'base-1', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true },
 }

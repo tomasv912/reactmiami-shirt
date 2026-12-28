@@ -7,11 +7,11 @@ import { Tela } from './tela.js'
 import { Capas, vestir } from './layers.js'
 import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
-import { crearEditor, armarCapas } from './editor.js'
+import { crearEditor, armarCapas, inicial } from './editor.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
-const V = CONFIG.valores; if (matchMedia('(prefers-reduced-motion: reduce)').matches) V.tela.brisa = 0 // quien pidió menos movimiento, no la ve
+const V = CONFIG.valores, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; if (quieto) V.tela.brisa = 0 // quien pidió menos movimiento, no la ve
 const LOCAL = location.hostname === 'localhost'
 
 let renderer
@@ -65,7 +65,7 @@ function addLights(list) {
 }
 
 // ---------- Valores del panel ----------
-const fino = { uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() } }, deTela = []
+const fino = { uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() } }, deTela = []
 function aplicar(grupo) {
   if (!grupo || grupo === 'luz') {
     areas.forEach(f => f()); ambienteViejo = true
@@ -82,7 +82,7 @@ function aplicar(grupo) {
   refrescar()
 }
 
-let tela = null, half = new THREE.Vector3(0.8, 0.95, 0.4)
+let tela = null, editor = null, half = new THREE.Vector3(0.8, 0.95, 0.4)
 const spin = { active: false, dx: 0, dy: 0 }
 
 // ---------- Tamaño y resolución ----------
@@ -96,7 +96,7 @@ function resize() {
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
   const distancia = Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z
   camera.position.set(0, 0, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
-  camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); refrescar()
+  camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); editor?.medir(w, h); refrescar()
 }
 const watchSize = new ResizeObserver(resize); watchSize.observe(canvas)
 
@@ -113,6 +113,7 @@ canvas.addEventListener('pointerdown', e => {
   const hit = aim(e)
   canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
   tela.touch(null)
+  if (e.pointerType !== 'mouse') editor?.apuntar(e.clientX, e.clientY, !!hit) // con el dedo se elige tocando
   if (hit) { mode = 'tela'; plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), hit.point); tela.startDrag(hit) }
   else { mode = 'rotar'; spin.active = true }
   canvas.style.cursor = 'grabbing'
@@ -125,6 +126,7 @@ canvas.addEventListener('pointermove', e => {
   if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) tela.moveDrag(tmp); return }
   canvas.style.cursor = hit ? 'grab' : 'ew-resize'
   if (e.pointerType !== 'mouse') return
+  editor?.apuntar(e.clientX, e.clientY, !!hit)
   if (hit) {
     const dt = Math.max((e.timeStamp - time) / 1000, 0.008)
     tela.touch(hit, over ? tmp.subVectors(hit.point, prev).divideScalar(dt).clone() : new THREE.Vector3(), ray.ray.direction)
@@ -137,7 +139,7 @@ const release = e => {
   tela.endDrag(); spin.active = false; mode = null; over = false
 }
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release)
-canvas.addEventListener('pointerleave', () => { if (!mode) { tela?.touch(null); over = false } })
+canvas.addEventListener('pointerleave', e => { if (!mode) { if (e.pointerType === 'mouse' && !e.relatedTarget?.closest?.('.zona')) editor?.cerrar(); tela?.touch(null); over = false } })
 canvas.addEventListener('keydown', e => {
   const d = { ArrowLeft: -1.8, ArrowRight: 1.8 }[e.key]
   if (d && tela) { tela.impulso(d); e.preventDefault() }
@@ -154,14 +156,15 @@ canvas.addEventListener('wheel', e => {
 
 // ---------- Propuestas ----------
 const capas = new Capas(renderer)
-let estado = { ...CATALOGO.inicial }
+let estado = inicial()
 const componer = () => capas.componer(() => armarCapas(capas, estado), CATALOGO.acabados)
   .then(listo => { refrescar(); if (listo && tela) say('') }, err => { console.error(err); say(err.message) })
-if (CONFIG.editor) estado = crearEditor($('editor'), {
-  alCambiar: componer,
+if (CONFIG.editor) editor = crearEditor($('editor'), {
+  camera, canvas, brillo: fino, refrescar, alCambiar: () => componer(),
   precargar: urls => capas.precargar(urls),
   mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1 }[lado] ?? 0) },
 })
+if (editor) estado = editor.estado
 else $('editor').remove()
 
 // ---------- Arranque ----------
@@ -193,6 +196,7 @@ try {
       vestir(m, capas, CATALOGO, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
     } else if (nombre === 'Stiff') vestir(m, capas, CATALOGO, 'stiff', CONFIG.texturas + 'stiff.png', fino, renderer)
     else { vestir(m, capas, CATALOGO, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
+    if (rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(tela, o.geometry)
     const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; scene.add(malla)
   }
   aplicar(); await Promise.all([compuesta, estudio]); resize()
@@ -201,9 +205,19 @@ try {
 
   // ---------- Cuadro a cuadro ----------
   const reloj = new THREE.Clock(); let cuadros = 0, seguidos = 0, lento = 0, media = 16, limite = 1, corte = 0
+  // La luz que pasa por encima de lo seleccionable. Espera mientras se está eligiendo.
+  const B = CONFIG.brillo; let pasada = B.cada - 1.5
+  const destello = dt => {
+    const z = fino.uZona.value; z.y = 0
+    if (!editor || quieto) return
+    if (pasada < B.cada && editor.activa) return
+    pasada += dt; const k = (pasada - B.cada) / B.dura
+    if (k > 1) pasada = 0; else if (k > 0) { z.x = THREE.MathUtils.lerp(-1.6, 1.6, k); z.y = B.fuerza; refrescar() }
+  }
   const cuadro = (dt, pasos) => {
     if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
     if (tela.avanzar(dt, spin, pasos)) refrescar()
+    destello(dt); editor?.cuadro(dt)
     if (!pintar) return false
     pintar--
     if (ambienteViejo) iluminar()
@@ -221,6 +235,6 @@ try {
     if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}`) }
   })
   // Para pruebas: avance exacto, sin depender del reloj
-  if (LOCAL) window.__app = { tela, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
+  if (LOCAL) window.__app = { editor, set pasada(v) { pasada = v }, tela, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
     async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }
 } catch (err) { console.error(err); say('No se pudo cargar la camiseta') }

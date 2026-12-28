@@ -37,13 +37,12 @@ Se exportan las mallas visibles con modificador Armature. La más grande es la c
 Todo lo que el cliente puede elegir está en `src/disenos.js`. Las posiciones y tamaños van en píxeles de la plantilla de 4096.
 
 - `plantilla/plantilla-uv.svg` y `.png`: plantilla para diseñar. Los bordes con la misma letra se cosen entre sí y las muescas (A1, A2, A3) marcan los puntos que coinciden. Dejá unos 24 px de sangrado fuera de cada pieza.
-- **Bases:** el frame "UV" de Figma exportado a 2x (4096 × 4096), sin logos. Pasala por `python scripts/preparar.py "Base.png" disenos/miami/nombre`: extiende los colores hacia las costuras y separa los logos en crema para darles acabado de vinilo. Con más de una opción en la lista aparecen las flechas.
-- **Componentes** (sponsors, escudos, mangas, React Miami, marca): PNG recortados con `scripts/componentes.py` a partir de los sets de Figma exportados a 2x. "React Miami" con sombra sale de su SVG.
-- **Versiones:** `versiones` define dónde va cada sponsor. Si el de la espalda ocupa abajo, React Miami no se muestra (`miami: null`).
-- **Tipografía:** dos imágenes en grilla, letras y números. El ancho de cada carácter se mide solo.
+- **Bases:** el frame "UV" de Figma exportado a 2x (4096 × 4096), sin logos. Pasala por `python scripts/preparar.py "Base.png" disenos/miami/nombre`: extiende los colores hacia las costuras y separa los logos en crema para darles acabado de vinilo.
+- **Componentes** (sponsors, escudos, mangas, React Miami, marca): PNG recortados con `scripts/componentes.py` a partir de los sets de Figma exportados a 2x. "React Miami" con sombra y las mangas con palmeras salen de su SVG.
+- **Lugares:** `versiones` dice dónde va cada sponsor y React Miami según haya dos al frente, uno arriba atrás o uno abajo atrás. Las medidas se copian tal cual del frame de 2048 (sección "Location" de Figma) con `caja(x, y, ancho, alto)`. Lo que no está en un lugar, no se ofrece ahí.
 - **Acabados:** sublimado, vinilo mate, vinilo brillante y metalizado.
 
 `disenos/miami/` tiene el diseño, el parche y el HDRI; `disenos/tela/`, las texturas de la tela (`scripts/tela.py`). La plantilla se regenera con `scripts/plantilla.py` si cambian los UV.
 
 - `src/layers.js`: compone las capas en GPU y las suma al material.
-- `src/editor.js`: flechas de personalización. Cada fila es una entrada de `FILAS`.
+- `src/editor.js`: personalización sobre la camiseta. Cada impreso es una zona atada a la tela; con el cursor encima aparecen sus botones. La luz que los recorre se regula en `brillo`, en `src/config.js`.

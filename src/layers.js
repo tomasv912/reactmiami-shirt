@@ -18,11 +18,11 @@ export class Capas {
     this.scene = new THREE.Scene()
     // Se mezcla en sRGB, igual que Figma o Photoshop; el material lo pasa a lineal al leerlo.
     this.shader = new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: null }, conMapa: { value: 0 }, tinte: { value: new THREE.Vector3(1, 1, 1) }, valor: { value: new THREE.Vector4() }, paso: { value: 0 } },
+      uniforms: { tMap: { value: null }, conMapa: { value: 0 }, tinte: { value: new THREE.Vector3(1, 1, 1) }, valor: { value: new THREE.Vector4() }, paso: { value: 0 }, opacidad: { value: 1 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4((modelMatrix * vec4(position, 1.0)).xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tMap; uniform float conMapa, paso; uniform vec3 tinte; uniform vec4 valor;
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tMap; uniform float conMapa, paso, opacidad; uniform vec3 tinte; uniform vec4 valor;
         void main() {
-          vec4 t = conMapa > 0.5 ? texture2D(tMap, vUv) : vec4(1.0); // premultiplicada
+          vec4 t = conMapa > 0.5 ? texture2D(tMap, vUv) : vec4(1.0); t *= opacidad; // premultiplicada
           gl_FragColor = paso < 0.5 ? vec4(t.rgb * tinte, t.a) : vec4(valor.xyz * t.a, t.a);
         }`,
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -32,7 +32,7 @@ export class Capas {
     g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3))
     g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3])
     this.quad = new THREE.Mesh(g, this.shader); this.quad.frustumCulled = false; this.scene.add(this.quad)
-    this.cache = new Map(); this.grillas = new Map(); this.turno = 0
+    this.cache = new Map(); this.turno = 0
   }
 
   textura(url) {
@@ -48,31 +48,6 @@ export class Capas {
   }
 
   precargar(urls) { for (const u of urls) this.textura(u).catch(() => {}) }
-
-  // Escribe con una tipografía hecha imagen. Devuelve una capa por letra.
-  async texto(txt, fuente, lugar, extra) {
-    const map = await this.textura(fuente.imagen), W = map.image.width, H = map.image.height, cw = W / fuente.columnas, ch = H / fuente.filas
-    let caja = this.grillas.get(fuente.imagen)
-    if (!caja) {
-      const c = document.createElement('canvas'); c.width = W; c.height = H
-      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(map.image, 0, 0); const px = x.getImageData(0, 0, W, H).data
-      caja = {}
-      ;[...fuente.orden].forEach((l, i) => {
-        const x0 = Math.round(i % fuente.columnas * cw), y0 = Math.round(Math.floor(i / fuente.columnas) * ch); let a = cw, b = -1
-        for (let y = 0; y < ch - 1; y++) for (let k = 0; k < cw - 1; k++) if (px[((y0 + y) * W + x0 + k) * 4 + 3] > 40) { if (k < a) a = k; if (k > b) b = k }
-        if (b >= 0) caja[l] = { x0, y0, a: Math.max(0, a - 2), b: Math.min(cw, b + 3) }
-      })
-      this.grillas.set(fuente.imagen, caja)
-    }
-    const k = lugar.alto / ch, esp = fuente.espacio * ch, hueco = cw * 0.35
-    const letras = [...txt].map(l => l === ' ' ? { w: hueco } : caja[l] && { ...caja[l], w: caja[l].b - caja[l].a }).filter(Boolean)
-    const total = letras.reduce((s, l) => s + l.w, 0) + esp * Math.max(0, letras.length - 1)
-    const sx = k * Math.min(1, lugar.anchoMax / (total * k || 1)); let x = lugar.x - total * sx / 2
-    return letras.map(l => {
-      const w = l.w * sx, capa = l.y0 === undefined ? null : { map, x: x + w / 2, y: lugar.y, w, h: lugar.alto, uv: [(l.x0 + l.a) / W, l.y0 / H, (l.x0 + l.b) / W, (l.y0 + ch) / H], ...extra }
-      x += w + esp * sx; return capa
-    }).filter(Boolean)
-  }
 
   async imagen(url, lugar, extra) {
     const map = await this.textura(url), r = map.image.height / map.image.width, w = Math.min(lugar.ancho, (lugar.alto ?? Infinity) / r)
@@ -93,7 +68,7 @@ export class Capas {
       lista.forEach((c, i) => {
         if (i === lista.length - 1) rt.texture.generateMipmaps = true // una sola vez, al final
         const a = acabados[c.acabado] ?? {}, [u0, v0, u1, v1] = c.uv ?? [0, 0, 1, 1]
-        usadas.add(c.map); u.tMap.value = c.map ?? null; u.conMapa.value = c.map ? 1 : 0; u.paso.value = paso
+        usadas.add(c.map); u.tMap.value = c.map ?? null; u.conMapa.value = c.map ? 1 : 0; u.paso.value = paso; u.opacidad.value = c.opacidad ?? 1
         const h = parseInt((c.tinte ?? '#ffffff').slice(1), 16); u.tinte.value.set((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255)
         u.valor.value.set(1, a.roughness ?? 0.5, a.metalness ?? 0, 1)
         uv.setXY(0, u0, v0); uv.setXY(1, u1, v0); uv.setXY(2, u1, v1); uv.setXY(3, u0, v1); uv.needsUpdate = true
@@ -116,7 +91,7 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
   const cargar = (url, flipY = false) => { const t = new THREE.TextureLoader().load(url, () => renderer.userData.pintar?.()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flipY; t.anisotropy = 8; return t }
   const uniforms = {
     uColor: { value: capas.color.texture }, uImpreso: { value: capas.material.texture },
-    uTela: valores.uTela, uArr: valores.uArr, uFino: valores.uFino,
+    ...valores,
     ...(tipo === 'tela' ? { uTejidoN: { value: cargar(tela.normal) }, uTejidoR: { value: cargar(tela.roughness) }, uArrugas: { value: cargar(arrugas.normal) } } : { uMapa: { value: cargar(mapa, true) } }),
   }
   const uvPlantilla = tipo === 'hilo' ? 'uv1' : 'uv' // el hilo trae dos UV: puntada y plantilla
@@ -127,6 +102,7 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x)${tipo === 'stiff' ? ' * 10.0' : ''};`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino;
+      uniform vec4 uCaja, uZona; // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
       // Inclina la normal según una textura con coordenadas q (la v de la textura crece hacia arriba en q)
       vec3 inclinar(vec3 N, vec3 pos, vec2 q, vec2 n) {
         vec3 px = dFdx(pos), py = dFdy(pos), a = cross(py, N), b = cross(N, px); vec2 ux = dFdx(q), uy = dFdy(q);
@@ -152,6 +128,14 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
                     texture2D(uImpreso, vPlantilla - vec2(0.0, e)).r - texture2D(uImpreso, vPlantilla + vec2(0.0, e)).r) * 0.45 * uTela.w;
           normal = inclinar(normal, -vViewPosition, vec2(vPlantilla.x, -vPlantilla.y), n);
         }` : `if (gl_FrontFacing) normal = inclinar(normal, -vViewPosition, vFino, (fino.xy * 2.0 - 1.0)${tipo === 'stiff' ? ' * uFino.x' : ''});`))
+    // Una luz blanca que cruza lo seleccionable, y la zona que está bajo el cursor encendida
+    if (tipo === 'tela') s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (gl_FrontFacing && vPlantilla.y > 0.045 && uZona.y + uZona.w > 0.0) {
+        float halo = (textureLod(uImpreso, vPlantilla, 3.0).r + textureLod(uImpreso, vPlantilla, 4.0).r + textureLod(uImpreso, vPlantilla, 5.0).r) / 3.0;
+        float franja = (-vViewPosition.x + vViewPosition.y * -0.35 - uZona.x) / 0.17, luz = exp(-franja * franja) * uZona.y;
+        vec2 cerca = smoothstep(uCaja.xy - 0.006, uCaja.xy, vPlantilla) * (1.0 - smoothstep(uCaja.zw, uCaja.zw + 0.006, vPlantilla));
+        totalEmissiveRadiance += vec3(luz * (impreso.r * 1.1 + halo * 0.45) + uZona.w * cerca.x * cerca.y * (impreso.r * 0.16 + halo * 0.12));
+      }`)
     if (tipo === 'tela') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metalnessFactor * (1.0 - impreso.r) + impreso.b;')
   }
   material.customProgramCacheKey = () => clave + 'capas' + tipo

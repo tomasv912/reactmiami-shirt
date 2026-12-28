@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
-<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja. Fondo negro, camiseta de React Miami. Con más de un diseño cargado aparecen flechas a los lados para cambiarlo. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; con el cursor encima de un sponsor, el escudo, la marca, las mangas o React Miami aparecen los botones para cambiarlo, moverlo u ocultarlo. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400&display=swap">
@@ -36,16 +36,13 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .pie button{height:36px;padding:0 12px;cursor:pointer}
 .medidor{margin:0;padding:4px 12px;min-height:28px;font-variant-numeric:tabular-nums}
 :is(summary,input,select,button):focus-visible{outline:1px solid #fff;outline-offset:-1px}
-#editor{position:fixed;inset:0;margin:auto;height:62vh;width:min(100vw - 24px,64vh + 380px);display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;mix-blend-mode:difference}
-.fila-op{display:flex;justify-content:space-between}
-.fila-op>button{pointer-events:auto;display:flex;align-items:center;gap:12px;height:min(56px,8.5vh);min-width:150px;padding:0 8px;border:0;background:none;color:#fff;font:inherit;cursor:pointer;touch-action:manipulation}
-.fila-op>button:last-child{justify-content:flex-end;text-align:right}
-.fila-op svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;transition:transform .15s}
-.fila-op>button:first-child:hover svg{transform:translateX(-4px)}
-.fila-op>button:last-child:hover svg{transform:translateX(4px)}
-.fila-op>button:focus-visible{outline:1px solid #fff}
-@media(max-width:700px){.fila-op>button{min-width:0;padding:0 4px;gap:6px}}
-@media(prefers-reduced-motion:reduce){.fila-op svg{transition:none}}
+#editor{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.zona button{position:absolute;left:0;top:0;width:36px;height:36px;padding:8px;border:0;border-radius:50%;background:#000;color:#fff;cursor:pointer;touch-action:manipulation;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.zona.abierta button{opacity:1;pointer-events:auto}
+.zona button:hover{background:#fff;color:#000}
+.zona button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.zona svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5}
+@media(prefers-reduced-motion:reduce){.zona button{transition:none}}
 #estado{position:fixed;inset:0;margin:auto;width:max-content;max-width:90vw;height:20px;pointer-events:none}
 #estado[hidden]{display:none}
 </style>
