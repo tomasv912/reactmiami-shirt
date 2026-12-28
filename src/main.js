@@ -173,7 +173,7 @@ canvas.addEventListener('wheel', e => {
   e.preventDefault()
   const px = (e.deltaY || e.deltaX) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1)
   // el pellizco del trackpad llega como wheel + ctrl, con deltas mucho más chicos
-  zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom, CONFIG.zoom); encuadrar()
+  zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom.lejos, CONFIG.zoom.cerca); encuadrar()
 }, { passive: false })
 
 // ---------- Propuestas ----------
