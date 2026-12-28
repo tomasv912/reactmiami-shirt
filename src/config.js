@@ -6,9 +6,9 @@ export const CONFIG = {
   zoom: 1.5,                       // scroll: acerca hasta 150% y aleja en la misma proporción
 
   // Valores de arranque. El botón "Copiar" del panel devuelve este mismo bloque.
-  // null = usar lo que dice el .blend
+  // null = usar lo que dice el .blend. `brisa`: recorrido máximo aproximado del ruedo, en cm; 0 = quieta
   valores: {
-    tela: { balanceo: 1.5, amortiguacion: 1.3, aire: 2.9, friccion: 0.21, doblado: 2400, memoria: 110, cuello: 0.5, agarre: 6.5, recorrido: 20 },
+    tela: { brisa: 2.2, balanceo: 0.5, amortiguacion: 4.75, aire: 9.4, friccion: 0.78, doblado: 9450, memoria: 110, cuello: 0.5, agarre: 2, recorrido: 31 },
     material: { rugosidad: null, trama: 0.5, arrugas: 0.28, cuello: 1, vinilo: 0.35, hilo: 0.3 },
     luz: { hdri: null, giro: 0, area1: null, area2: null, relleno: 3.6, exposicion: 0, tono: 'neutro' },
     camara: { lente: 56 },

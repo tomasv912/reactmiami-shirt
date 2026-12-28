@@ -281,14 +281,28 @@ export class Cloth {
     return c
   }
 
+  // Brisa: ráfagas lentas que nunca se repiten igual y ondas que suben por la tela.
+  // `a` ya viene multiplicada por la rigidez de la caída, así el recorrido no depende de los otros valores.
+  blow(W, a) {
+    if (!a) { if (this.t) { W.fill(0); this.t = 0 } return }
+    const t = this.t = (this.t ?? 0) + STEP, P = this.pos, N = this.normal, sin = Math.sin
+    const gust = 0.55 + 0.3 * sin(t * 0.43) + 0.25 * sin(t * 0.71 + 1.3) * sin(t * 0.19), ramp = a * Math.min(1, t / 3)
+    const dx = 0.45 * sin(t * 0.31 + 0.6), dz = 0.5 * sin(t * 0.9) // la dirección va virando
+    for (let i = 0, o = 0; i < this.n; i++, o += 3) {
+      const l = this.loose[i], f = ramp * l * l, x = P[o], y = P[o + 1], z = P[o + 2]
+      const wave = gust * (sin(x * 2.6 + y * 3.4 + t * 1.9) * 0.6 + sin(z * 4.1 - x * 3.7 + y * 2.2 + t * 2.7) * 0.4)
+      W[o] = f * (N[o] * wave + dx * gust); W[o + 1] = f * N[o + 1] * wave; W[o + 2] = f * (N[o + 2] * wave + dz * gust)
+    }
+  }
+
   // Quieta y sin nadie tocándola, no hay nada que calcular
   get idle() {
     const r = this.root
-    return this.still > 40 && !this.drag && !(this.hover?.fade > 0.02) && r.goal == null && Math.abs(r.yawVel) < 0.002 && Math.abs(r.pitchTo - r.pitch) < 0.0005
+    return !this.params.brisa && this.still > 40 && !this.drag && !(this.hover?.fade > 0.02) && r.goal == null && Math.abs(r.yawVel) < 0.002 && Math.abs(r.pitchTo - r.pitch) < 0.0005
   }
 
   step(spin) {
-    const { balanceo, doblado, memoria, amortiguacion, friccion, aire, cuello } = this.params, r = this.root, g = this.drag
+    const { balanceo, doblado, memoria, amortiguacion, friccion, aire, cuello, brisa = 0 } = this.params, r = this.root, g = this.drag
     // Giro con peso: sigue al puntero sin saltos y frena solo
     if (spin.active) r.goal = null
     if (r.goal != null) { // giro pedido desde el panel, por el camino más corto
@@ -333,6 +347,7 @@ export class Cloth {
       const w = mix(48, caida * (1 + 0.4 * this.sleeve[i]), smooth(L[i], 0, 0.75) ** 0.45)
       KK[i] = w * w; CC[i] = damp + (1 - smooth(L[i], 0, 0.35)) * 60; DD[i] = 1 / (1 + H * (CC[i] + airT) + H * H * (KK[i] + local))
     }
+    const W = this.wind ??= new Float32Array(n * 3); this.blow(W, brisa / CM * caida * caida)
     let fast = 0
     const contacts = this.findContacts(), A = this.hitA, Z = this.hitB, T2 = THICK * THICK
     for (let s = 1; s <= SUB; s++) {
@@ -341,7 +356,7 @@ export class Cloth {
         const k = KK[i], c = CC[i], den = DD[i], vd = (U[o] * N[o] + U[o + 1] * N[o + 1] + U[o + 2] * N[o + 2]) * brake
         for (let a = o; a < o + 3; a++) {
           const p = O[a] = P[a], d = T[a] - B[a], t = B[a] + d * f - p
-          U[a] = (U[a] - vd * N[a] + H * (k * t + local * (t + M[a]) + c * d * RATE)) * den
+          U[a] = (U[a] - vd * N[a] + H * (k * t + local * (t + M[a]) + c * d * RATE + W[a])) * den
         }
       }
       if (h) for (const { i, w } of h.items) {

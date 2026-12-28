@@ -11,7 +11,8 @@ import { crearEditor, armarCapas } from './editor.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
-const V = CONFIG.valores, LOCAL = location.hostname === 'localhost'
+const V = CONFIG.valores; if (matchMedia('(prefers-reduced-motion: reduce)').matches) V.tela.brisa = 0 // quien pidió menos movimiento, no la ve
+const LOCAL = location.hostname === 'localhost'
 
 let renderer
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }) }

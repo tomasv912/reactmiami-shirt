@@ -1,7 +1,7 @@
 // Panel de valores exactos: [clave, nombre, mínimo, máximo, paso, unidad]
 const GRUPOS = {
   tela: ['Tela', [
-    ['balanceo', 'Balanceo', 0.5, 4, 0.05, 's'], ['amortiguacion', 'Amortiguación', 0, 8, 0.05, '1/s'], ['aire', 'Resistencia del aire', 0, 12, 0.1, '1/s'],
+    ['brisa', 'Brisa', 0, 8, 0.1, 'cm'], ['balanceo', 'Balanceo', 0.5, 4, 0.05, 's'], ['amortiguacion', 'Amortiguación', 0, 8, 0.05, '1/s'], ['aire', 'Resistencia del aire', 0, 12, 0.1, '1/s'],
     ['friccion', 'Fricción interna', 0, 0.8, 0.01, ''], ['doblado', 'Rigidez al doblar', 50, 12000, 50, ''], ['memoria', 'Memoria de forma', 0, 600, 5, ''],
     ['cuello', 'Rigidez cuello y puños', 0, 1, 0.01, ''], ['agarre', 'Radio de agarre', 2, 20, 0.5, 'cm'], ['recorrido', 'Tirón máximo', 5, 40, 1, 'cm']]],
   material: ['Material', [
