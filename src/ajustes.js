@@ -11,9 +11,7 @@ const GRUPOS = {
     ['hdri', 'HDRI', 0, 3, 0.01, ''], ['giro', 'Giro del HDRI', -180, 180, 1, '°'], ['area1', 'Luz 1', 0, 200, 1, 'W'], ['area2', 'Luz 2', 0, 200, 1, 'W'],
     ['relleno', 'Relleno frontal', 0, 10, 0.1, ''], ['exposicion', 'Exposición', -3, 3, 0.05, 'EV'], ['tono', 'Color', { neutro: 'Fiel a la marca', agx: 'AgX (Blender)' }]]],
   camara: ['Cámara', [
-    ['lente', 'Lente', 24, 200, 1, 'mm'], ['apertura', 'Apertura (0 = sin desenfoque)', 0, 8, 0.05, 'f/'], ['foco', 'Correr el foco', -40, 40, 0.5, 'cm']]],
-  efectos: ['Efectos', [
-    ['glow', 'Glow', 0, 2, 0.01, ''], ['umbral', 'Umbral del glow', 0.05, 3, 0.05, ''], ['radio', 'Radio del glow', 0, 1, 0.01, ''], ['vineta', 'Viñeta', 0, 1, 0.01, ''], ['grano', 'Grano', 0, 0.2, 0.005, '']]],
+    ['lente', 'Lente', 24, 200, 1, 'mm']]],
 }
 const CLAVE = 'camiseta-valores', copia = o => JSON.parse(JSON.stringify(o))
 
@@ -42,7 +40,7 @@ export function crearAjustes(raiz, valores, alCambiar) {
         const dec = (String(paso).split('.')[1] ?? '').length, fijo = v => +Math.min(max, Math.max(min, v)).toFixed(4)
         const n = document.createElement('input'), r = document.createElement('input'), t = document.createElement('span'), c = document.createElement('span')
         n.type = 'number'; n.id = id; n.step = paso; n.min = min; n.max = max; r.type = 'range'; r.min = min; r.max = max; r.step = paso; r.setAttribute('aria-label', nombre)
-        t.textContent = unidad; c.className = 'num'; unidad === 'f/' ? c.append(t, n) : c.append(n, t); f.append(c, r)
+        t.textContent = unidad; c.className = 'num'; c.append(n, t); f.append(c, r)
         n.onchange = () => { const v = parseFloat(n.value); Number.isFinite(v) ? poner(fijo(v)) : mostrar() }
         r.oninput = () => poner(+r.value); l.ondblclick = () => poner(base[g][k])
         mostrar = () => { r.value = valores[g][k]; if (document.activeElement !== n || +n.value !== valores[g][k]) n.value = +(+valores[g][k]).toFixed(Math.max(dec, 2)) }

@@ -11,7 +11,6 @@ export const CONFIG = {
     tela: { balanceo: 1.5, amortiguacion: 1.3, aire: 2.9, friccion: 0.21, doblado: 2400, memoria: 110, cuello: 0.5, agarre: 6.5, recorrido: 20 },
     material: { rugosidad: null, trama: 0.5, arrugas: 0.28, cuello: 1, vinilo: 0.35, hilo: 0.3 },
     luz: { hdri: null, giro: 0, area1: null, area2: null, relleno: 3.6, exposicion: 0, tono: 'neutro' },
-    camara: { lente: 56, apertura: 0.7, foco: 0 },
-    efectos: { glow: 0.35, umbral: 0.85, radio: 0.75, vineta: 0.25, grano: 0.03 },
+    camara: { lente: 56 },
   },
 }

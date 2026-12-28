@@ -28,7 +28,6 @@ Se exportan las mallas visibles con modificador Armature. La más grande es la c
 
 - `src/config.js`: valores de arranque. El botón "Copiar" del panel devuelve el bloque `valores` para pegar ahí. `ajustes: false` saca el panel.
 - `src/cloth.js`: simulación de tela y deformación de la malla en GPU. `src/hilo.js` la corre en un hilo aparte y `src/tela.js` es su cara en la página.
-- `src/efectos.js`: profundidad de campo, glow, viñeta y grano.
 - `src/ajustes.js`: panel de valores.
 - `src/main.js`: escena, luces, puntero y resolución automática.
 - `vendor/`: three.js 0.180.0.

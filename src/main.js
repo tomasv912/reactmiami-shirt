@@ -2,10 +2,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from '../vendor/GLTFLoader.js'
 import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
 import { CONFIG } from './config.js'
-import { drape, CM } from './cloth.js'
+import { drape } from './cloth.js'
 import { Tela } from './tela.js'
 import { Capas, vestir } from './layers.js'
-import { Efectos } from './efectos.js'
 import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
 import { crearEditor, armarCapas } from './editor.js'
@@ -15,13 +14,12 @@ const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado'
 const V = CONFIG.valores, LOCAL = location.hostname === 'localhost'
 
 let renderer
-try { renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', depth: false }) }
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }) }
 catch (err) { say('Este navegador no tiene WebGL activado'); throw err }
 let pintar = 3 // cuadros pendientes: si nada cambia, no se dibuja
 const refrescar = () => { pintar = 3 }
 renderer.userData = { pintar: refrescar }
 RectAreaLightUniformsLib.init()
-const efectos = new Efectos(renderer)
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0)
@@ -83,7 +81,7 @@ function aplicar(grupo) {
   refrescar()
 }
 
-let tela = null, half = new THREE.Vector3(0.8, 0.95, 0.4), foco = 5, distancia = 5
+let tela = null, half = new THREE.Vector3(0.8, 0.95, 0.4)
 const spin = { active: false, dx: 0, dy: 0 }
 
 // ---------- Tamaño y resolución ----------
@@ -91,11 +89,11 @@ let calidad = 1 // baja sola si la placa no llega a 60 cuadros
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight
   if (!w || !h) return
-  const d = Math.min(devicePixelRatio, 2) * calidad
-  renderer.setPixelRatio(d); renderer.setSize(w, h, false); efectos.medida(canvas.width, canvas.height)
+  const d = Math.max(1, THREE.MathUtils.clamp(devicePixelRatio, 1.5, 2) * calidad) // nunca menos que la pantalla común: más abajo se ven los bordes
+  renderer.setPixelRatio(d); renderer.setSize(w, h, false)
   camera.aspect = w / h; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(12 / V.camara.lente)) // sensor de 24 mm de alto
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  distancia = Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z
+  const distancia = Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z
   camera.position.set(0, 0, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
   camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); refrescar()
 }
@@ -201,23 +199,14 @@ try {
   if ($('estado').textContent.startsWith('Cargando')) say('')
 
   // ---------- Cuadro a cuadro ----------
-  const reloj = new THREE.Clock(), rayo = new THREE.Raycaster(), centro = new THREE.Vector2(); let azar = 0, cuadros = 0, seguidos = 0, lento = 0, media = 16, limite = 1, corte = 0
+  const reloj = new THREE.Clock(); let cuadros = 0, seguidos = 0, lento = 0, media = 16, limite = 1, corte = 0
   const cuadro = (dt, pasos) => {
     if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
     if (tela.avanzar(dt, spin, pasos)) refrescar()
     if (!pintar) return false
     pintar--
     if (ambienteViejo) iluminar()
-    let lente = 0
-    if (V.camara.apertura > 0) {
-      // Foco automático: lo que está en el centro. Desenfoque de una lente real (sensor de 24 mm).
-      rayo.setFromCamera(centro, camera); const h = tela.raycast(rayo.ray), d = h ? camera.position.z - h.point.z : distancia - half.z
-      foco += (d - foco) * (pasos ? 1 : 1 - Math.exp(-dt * 8)); if (Math.abs(d - foco) > 0.002) refrescar()
-      const f = V.camara.lente * camera.zoom, s = (foco + V.camara.foco / CM) * CM * 10
-      lente = f * f / (V.camara.apertura * Math.max(s - f, 1)) / 24
-    }
-    if (tela.quieta === false) azar = (azar + 0.137) % 1
-    efectos.dibujar(scene, camera, V.efectos, lente, foco + V.camara.foco / CM, azar)
+    renderer.render(scene, camera)
     return true
   }
   renderer.setAnimationLoop(t => {
@@ -225,12 +214,12 @@ try {
     // Resolución según lo que rinda la placa, medida solo en cuadros consecutivos
     if (dibujo && ++seguidos > 5) {
       media += (dt * 1000 - media) * 0.08; cuadros++
-      if (media > 21 && cuadros > 40 && calidad > 0.5) { limite = calidad; calidad = Math.max(0.5, calidad * 0.85); cuadros = 0; media = 16; resize() }
+      if (media > 21 && cuadros > 40 && calidad > 0.5 && renderer.getPixelRatio() > 1) { limite = calidad; calidad = Math.max(0.5, calidad * 0.85); cuadros = 0; media = 16; resize() }
       else if (media < 17.5 && cuadros > 400 && calidad < limite * 0.86) { calidad = Math.min(1, calidad / 0.85); cuadros = 0; resize() }
     } else if (!dibujo) seguidos = 0
     if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}`) }
   })
   // Para pruebas: avance exacto, sin depender del reloj
-  if (LOCAL) window.__app = { tela, V, spin, camera, capas, componer, renderer, efectos, scene, aplicar, resize, cuadro, get calidad() { return calidad },
+  if (LOCAL) window.__app = { tela, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
     async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }
 } catch (err) { console.error(err); say('No se pudo cargar la camiseta') }
