@@ -23,14 +23,13 @@ export const CATALOGO = {
   },
   acabadoTexto: 'mate',
   tramaEnImpreso: 0.12, // cuánta trama se nota debajo de un vinilo
-  relieve: 0.35, // cuánto sobresale el borde del vinilo
 
   // Tela. `repeticion` = veces que entra en el ancho de la plantilla, `celdas` = puntos de la trama por lado
-  // en la imagen, `base` = roughness general.
-  tela: { normal: T + 'tejido-normal.png', roughness: T + 'tejido-roughness.jpg', celdas: 8, repeticion: 56, intensidad: 0.8, base: 0.95 },
+  // en la imagen.
+  tela: { normal: T + 'tejido-normal.png', roughness: T + 'tejido-roughness.jpg', celdas: 8, repeticion: 56 },
 
-  // Arrugas finas: `reposo` siempre visibles, `pliegue` se suman donde la tela se comprime al moverse
-  arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03, pliegue: 0.28 },
+  // Arrugas finas: `reposo` siempre visibles; las del movimiento se regulan en el panel
+  arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 },
 
   inicial: { base: 'base-2' },
 }

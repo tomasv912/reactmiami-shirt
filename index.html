@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
-<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja. Fondo negro, camiseta de React Miami. Con más de un diseño cargado aparecen flechas a los lados para cambiarlo.">
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja. Fondo negro, camiseta de React Miami. Con más de un diseño cargado aparecen flechas a los lados para cambiarlo. Un panel de ajustes arriba a la derecha regula tela, material, luz, cámara y efectos con valores exactos.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400&display=swap">
@@ -14,19 +14,28 @@ html,body{height:100%}
 body{margin:0;overflow:hidden;background:#000;color:#fff;font:400 14px/20px Geist,system-ui,sans-serif}
 #escena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 #escena:focus-visible{outline:1px solid #fff;outline-offset:-1px}
-#ajustes{position:fixed;right:8px;top:4px;width:200px}
-summary{display:flex;align-items:center;justify-content:flex-end;height:44px;margin-left:auto;width:max-content;padding:0 12px;cursor:pointer;list-style:none;user-select:none}
+#ajustes{position:fixed;right:8px;top:4px;width:272px;max-height:calc(100% - 8px);display:flex;flex-direction:column}
+#ajustes[open]{background:#000}
+#ajustes::details-content{overflow:auto;scrollbar-width:thin;scrollbar-color:#fff #000}
+summary{display:flex;align-items:center;height:36px;padding:0 12px;cursor:pointer;list-style:none;user-select:none}
 summary::-webkit-details-marker{display:none}
-.panel{display:grid;gap:4px;padding:0 12px;background:#000}
-label{display:block}
-.fila{display:flex;align-items:center;justify-content:space-between;height:44px;cursor:pointer}
-input{accent-color:#fff;margin:0}
-input[type=range]{appearance:none;display:block;width:100%;height:28px;background:linear-gradient(#fff,#fff) center/100% 1px no-repeat;cursor:pointer}
+#ajustes>summary{justify-content:flex-end;height:44px;margin-left:auto;width:max-content}
+.panel{padding:0 0 8px}
+.panel summary::after{content:'+';margin-left:auto}
+.panel details[open]>summary::after{content:'−'}
+.valor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:4px 12px 6px}
+.num{display:flex;gap:4px;align-items:baseline}
+input,select,.pie button{accent-color:#fff;margin:0;font:inherit;color:#fff;background:#000;border:0;border-radius:0}
+input[type=number]{width:60px;text-align:right;appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums;border-bottom:1px solid #666}
+input[type=number]::-webkit-inner-spin-button{display:none}
+select{border-bottom:1px solid #666;height:28px}
+input[type=range]{grid-column:1/-1;appearance:none;display:block;width:100%;height:24px;background:linear-gradient(#fff,#fff) center/100% 1px no-repeat;cursor:pointer}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#fff}
 input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#fff}
-input[type=checkbox]{appearance:none;width:14px;height:14px;border:1px solid #fff}
-input[type=checkbox]:checked{background:#fff;box-shadow:inset 0 0 0 2px #000}
-:is(summary,input):focus-visible{outline:1px solid #fff;outline-offset:2px}
+.pie{display:flex;justify-content:space-between;padding:4px 0 0}
+.pie button{height:36px;padding:0 12px;cursor:pointer}
+.medidor{margin:0;padding:4px 12px;min-height:28px;font-variant-numeric:tabular-nums}
+:is(summary,input,select,button):focus-visible{outline:1px solid #fff;outline-offset:-1px}
 #editor{position:fixed;inset:0;margin:auto;height:62vh;width:min(100vw - 24px,64vh + 380px);display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;mix-blend-mode:difference}
 .fila-op{display:flex;justify-content:space-between}
 .fila-op>button{pointer-events:auto;display:flex;align-items:center;gap:12px;height:56px;min-width:150px;padding:0 8px;border:0;background:none;color:#fff;font:inherit;cursor:pointer;touch-action:manipulation}
@@ -47,11 +56,7 @@ input[type=checkbox]:checked{background:#fff;box-shadow:inset 0 0 0 2px #000}
 <div id="editor"></div>
 <details id="ajustes">
   <summary>Ajustes</summary>
-  <div class="panel">
-    <label>Soltura<input id="soltura" type="range" min="0" max="1" step="0.01"></label>
-    <label>Amortiguación<input id="amortiguacion" type="range" min="0" max="1" step="0.01"></label>
-    <label class="fila">Ver malla<input id="malla" type="checkbox"></label>
-  </div>
+  <div class="panel"></div>
 </details>
 <p id="estado" role="status">Cargando</p>
 <script type="module" src="./src/main.js"></script>

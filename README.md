@@ -8,21 +8,29 @@ python3 -m http.server 8000
 
 ## Actualizar el modelo desde Blender
 
+El .blend manda: geometría, materiales, luces, HDRI y texturas salen de ahí. Las imágenes tienen que estar empaquetadas (File > External Data > Pack Resources).
+
 ```bash
-pip install bpy
+pip install bpy numpy pillow
 ```
 
 ```bash
 python scripts/exportar.py Miami-Shirt.blend models/camiseta.glb
 ```
 
-El script exporta las mallas visibles que tengan un modificador Armature. La más grande es la camiseta; las demás (el parche) conservan su propio material. De los pesos del rig sale la soltura de la tela: `raiz` queda sujeta y cada hueso más abajo en la cadena cae más suelto. Los huesos que empiezan con `manga` se tratan como mangas. El cuello y los puños son rígidos: si el modelo tiene un grupo de vértices `rigido`, se usa ese; si no, se detectan por su lugar en la plantilla UV. Avisa si hay imágenes sin empaquetar.
+```bash
+python scripts/texturas.py Miami-Shirt.blend disenos/miami
+```
+
+Se exportan las mallas visibles con modificador Armature. La más grande es la camiseta; costuras, franjas y parche la acompañan. Los materiales se reconocen por nombre: `Remera_quads` (tela), `Stiff` (cuello y puños, y también define qué es rígido), `Sewing` (hilo) y `Tag` (parche). De los pesos del rig sale la soltura: `raiz` queda sujeta y cada hueso más abajo en la cadena cae más suelto; los que empiezan con `manga` son mangas.
 
 ## Archivos
 
-- `src/config.js`: valores iniciales de la tela, exposición `parche` para la imagen del parche y `ajustes: true` para mostrar el panel de la tela.
-- `src/cloth.js`: simulación de tela y deformación de la malla en GPU.
-- `src/main.js`: escena, luces y puntero.
+- `src/config.js`: valores de arranque. El botón "Copiar" del panel devuelve el bloque `valores` para pegar ahí. `ajustes: false` saca el panel.
+- `src/cloth.js`: simulación de tela y deformación de la malla en GPU. `src/hilo.js` la corre en un hilo aparte y `src/tela.js` es su cara en la página.
+- `src/efectos.js`: profundidad de campo, glow, viñeta y grano.
+- `src/ajustes.js`: panel de valores.
+- `src/main.js`: escena, luces, puntero y resolución automática.
 - `vendor/`: three.js 0.180.0.
 
 ## Diseños y capas

@@ -2,70 +2,102 @@ import * as THREE from 'three'
 import { GLTFLoader } from '../vendor/GLTFLoader.js'
 import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
 import { CONFIG } from './config.js'
-import { Cloth, drape } from './cloth.js'
+import { drape, CM } from './cloth.js'
+import { Tela } from './tela.js'
 import { Capas, vestir } from './layers.js'
+import { Efectos } from './efectos.js'
+import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
 import { crearEditor, armarCapas } from './editor.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
-const params = { ...CONFIG.tela }
-if (CONFIG.ajustes) try { Object.assign(params, JSON.parse(localStorage.getItem('camiseta-tela') || '{}')) } catch {}
+const V = CONFIG.valores, LOCAL = location.hostname === 'localhost'
 
 let renderer
-try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }) }
+try { renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance', depth: false }) }
 catch (err) { say('Este navegador no tiene WebGL activado'); throw err }
-renderer.toneMapping = CONFIG.tono === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping
-renderer.toneMappingExposure = CONFIG.exposicion
+let pintar = 3 // cuadros pendientes: si nada cambia, no se dibuja
+const refrescar = () => { pintar = 3 }
+renderer.userData = { pintar: refrescar }
 RectAreaLightUniformsLib.init()
+const efectos = new Efectos(renderer)
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(0)
-const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 40)
+const camera = new THREE.PerspectiveCamera(24, 1, 0.5, 40)
 
-// El HDRI de la escena más un relleno frontal: sin él, el frente queda casi a oscuras, como en Blender
-const estudio = new THREE.TextureLoader().loadAsync(CONFIG.estudio).then(map => {
-  map.colorSpace = THREE.SRGBColorSpace
-  const studio = new THREE.Scene()
-  // Mismo mapeo que Blender. La imagen es de 8 bits y perdió los picos de luz: `ganancia` los recupera.
-  const cielo = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
-    uniforms: { map: { value: map }, ganancia: { value: CONFIG.ganancia } }, side: THREE.BackSide, depthWrite: false,
-    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D map; uniform float ganancia; varying vec3 d;
-      void main() { vec3 n = normalize(d); vec2 u = vec2(atan(n.z, n.x) / 6.2831853 + 0.5, asin(clamp(n.y, -1.0, 1.0)) / 3.14159265 + 0.5);
-        vec3 c = textureLod(map, u, 0.0).rgb; gl_FragColor = vec4(c * ganancia * (1.0 + 2.0 * dot(c, vec3(0.333))), 1.0); }`,
-  }))
-  const box = (x, y, z, w, h, p) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(p, p, p), side: THREE.DoubleSide }))
-    m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m)
-  }
-  studio.add(cielo); box(-2.5, 2.2, 6, 5, 5, CONFIG.relleno); box(4, 0.5, 5, 2.5, 5, CONFIG.relleno * 0.5)
-  const pmrem = new THREE.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(studio, 0.02).texture
-})
+// ---------- Luz: el HDRI y las luces del .blend, más un relleno frontal ----------
+const studio = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer), areas = []
+const cielo = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
+  uniforms: { map: { value: null }, fuerza: { value: 0.5 }, giro: { value: 0 } }, side: THREE.BackSide, depthWrite: false,
+  vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  // mismo mapeo que Blender; la imagen guarda el HDR en escala logarítmica (scripts/texturas.py)
+  fragmentShader: `uniform sampler2D map; uniform float fuerza, giro; varying vec3 d;
+    void main() { vec3 n = normalize(d); vec2 u = vec2(fract(atan(n.z, n.x) / 6.2831853 + 0.5 + giro), asin(clamp(n.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+      gl_FragColor = vec4((exp2(textureLod(map, u, 0.0).rgb * log2(1.0 + 18.338867 * 16.0)) - 1.0) / 16.0 * fuerza, 1.0); }`,
+}))
+const panelDeLuz = (x, y, z, w, h) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }))
+  m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m); return m.material.color
+}
+studio.add(cielo)
+const rellenos = [panelDeLuz(-2.5, 2.2, 6, 5, 5), panelDeLuz(4, 0.5, 5, 2.5, 5)]
+const estudio = new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'estudio.png').then(map => { map.minFilter = THREE.LinearFilter; map.generateMipmaps = false; cielo.material.uniforms.map.value = map })
+let ambiente = null, ambienteViejo = true
+function iluminar() {
+  const l = V.luz, u = cielo.material.uniforms
+  u.fuerza.value = l.hdri; u.giro.value = l.giro / 360; rellenos[0].setScalar(l.relleno); rellenos[1].setScalar(l.relleno * 0.5)
+  const nuevo = pmrem.fromScene(studio, 0.02); scene.environment = nuevo.texture; ambiente?.dispose(); ambiente = nuevo; ambienteViejo = false
+}
 
 function addLights(list) {
   for (const l of list) {
-    const color = new THREE.Color(...l.color); let o
-    if (l.type === 'AREA') { o = new THREE.RectAreaLight(color, l.energy / (Math.PI * l.w * l.h), l.w, l.h); o.quaternion.fromArray(l.quat) }
-    else if (l.type === 'SUN') { o = new THREE.DirectionalLight(color, l.energy); o.target.position.copy(new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...l.quat)).add(new THREE.Vector3(...l.pos))) }
-    else if (l.type === 'SPOT') { o = new THREE.SpotLight(color, l.energy / (4 * Math.PI), 0, l.angle / 2, l.blend); o.target.position.copy(new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...l.quat)).add(new THREE.Vector3(...l.pos))) }
-    else o = new THREE.PointLight(color, l.energy / (4 * Math.PI))
+    const color = new THREE.Color(...l.color); let o, k
+    const frente = () => o.target.position.copy(new THREE.Vector3(0, 0, -1).applyQuaternion(new THREE.Quaternion(...l.quat)).add(new THREE.Vector3(...l.pos)))
+    if (l.type === 'AREA') { o = new THREE.RectAreaLight(color, 1, l.w, l.h); k = 1 / (Math.PI * l.w * l.h); o.quaternion.fromArray(l.quat) }
+    else if (l.type === 'SUN') { o = new THREE.DirectionalLight(color); k = 1; frente() }
+    else if (l.type === 'SPOT') { o = new THREE.SpotLight(color, 1, 0, l.angle / 2, l.blend); k = 1 / (4 * Math.PI); frente() }
+    else { o = new THREE.PointLight(color); k = 1 / (4 * Math.PI) }
     o.position.fromArray(l.pos); scene.add(o); if (o.target) scene.add(o.target)
+    const clave = 'area' + (areas.length + 1); V.luz[clave] ??= l.energy
+    areas.push(() => { o.intensity = V.luz[clave] * k })
   }
 }
 
-let cloth = null, wire = null, half = new THREE.Vector3(0.8, 0.95, 0.4)
+// ---------- Valores del panel ----------
+const fino = { uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() } }, deTela = []
+function aplicar(grupo) {
+  if (!grupo || grupo === 'luz') {
+    areas.forEach(f => f()); ambienteViejo = true
+    renderer.toneMapping = V.luz.tono === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 2 ** V.luz.exposicion
+  }
+  if (!grupo || grupo === 'material') {
+    const m = V.material
+    fino.uTela.value.set(CATALOGO.tela.repeticion, m.trama, CATALOGO.tramaEnImpreso, m.vinilo)
+    fino.uArr.value.set(CATALOGO.arrugas.repeticion, CATALOGO.arrugas.reposo, m.arrugas); fino.uFino.value.set(m.cuello, m.hilo, 0)
+    for (const x of deTela) x.roughness = m.rugosidad
+  }
+  if (grupo === 'camara') resize()
+  if (grupo === 'tela' && tela) tela.quieta = false
+  refrescar()
+}
+
+let tela = null, half = new THREE.Vector3(0.8, 0.95, 0.4), foco = 5, distancia = 5
 const spin = { active: false, dx: 0, dy: 0 }
 
+// ---------- Tamaño y resolución ----------
+let calidad = 1 // baja sola si la placa no llega a 60 cuadros
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight
   if (!w || !h) return
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false)
-  camera.aspect = w / h
+  const d = Math.min(devicePixelRatio, 2) * calidad
+  renderer.setPixelRatio(d); renderer.setSize(w, h, false); efectos.medida(canvas.width, canvas.height)
+  camera.aspect = w / h; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(12 / V.camara.lente)) // sensor de 24 mm de alto
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  camera.position.set(0, 0, Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z)
-  camera.lookAt(0, 0, 0); camera.updateProjectionMatrix()
+  distancia = Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z
+  camera.position.set(0, 0, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
+  camera.lookAt(0, 0, 0); camera.updateProjectionMatrix(); refrescar()
 }
 const watchSize = new ResizeObserver(resize); watchSize.observe(canvas)
 
@@ -75,41 +107,41 @@ let mode = null, id = null, x = 0, y = 0, time = 0, over = false
 const aim = e => {
   const r = canvas.getBoundingClientRect()
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera)
-  return cloth.raycast(ray.ray)
+  return tela.raycast(ray.ray)
 }
 canvas.addEventListener('pointerdown', e => {
-  if (!cloth || mode || e.button) return
+  if (!tela || mode || e.button) return
   const hit = aim(e)
   canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
-  cloth.touch(null)
-  if (hit) { mode = 'tela'; plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), hit.point); cloth.startDrag(hit) }
+  tela.touch(null)
+  if (hit) { mode = 'tela'; plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), hit.point); tela.startDrag(hit) }
   else { mode = 'rotar'; spin.active = true }
   canvas.style.cursor = 'grabbing'
 })
 canvas.addEventListener('pointermove', e => {
-  if (!cloth) return
+  if (!tela) return
   if (mode && e.pointerId !== id) return
   if (mode === 'rotar') { spin.dx += (e.clientX - x) * 0.008; spin.dy += (e.clientY - y) * 0.003; x = e.clientX; y = e.clientY; return }
   const hit = aim(e)
-  if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) cloth.moveDrag(tmp); return }
+  if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) tela.moveDrag(tmp); return }
   canvas.style.cursor = hit ? 'grab' : 'ew-resize'
   if (e.pointerType !== 'mouse') return
   if (hit) {
     const dt = Math.max((e.timeStamp - time) / 1000, 0.008)
-    cloth.touch(hit, over ? tmp.subVectors(hit.point, prev).divideScalar(dt).clone() : new THREE.Vector3(), ray.ray.direction)
+    tela.touch(hit, over ? tmp.subVectors(hit.point, prev).divideScalar(dt).clone() : new THREE.Vector3(), ray.ray.direction)
     prev.copy(hit.point); time = e.timeStamp
-  } else cloth.touch(null)
+  } else tela.touch(null)
   over = !!hit
 })
 const release = e => {
   if (!mode || e.pointerId !== id) return
-  cloth.endDrag(); spin.active = false; mode = null; over = false
+  tela.endDrag(); spin.active = false; mode = null; over = false
 }
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release)
-canvas.addEventListener('pointerleave', () => { if (!mode) { cloth?.touch(null); over = false } })
+canvas.addEventListener('pointerleave', () => { if (!mode) { tela?.touch(null); over = false } })
 canvas.addEventListener('keydown', e => {
   const d = { ArrowLeft: -1.8, ArrowRight: 1.8 }[e.key]
-  if (d && cloth) { cloth.root.goal = null; cloth.root.yawVel = THREE.MathUtils.clamp(cloth.root.yawVel + d, -9, 9); e.preventDefault() }
+  if (d && tela) { tela.impulso(d); e.preventDefault() }
 })
 
 // ---------- Zoom con scroll: arriba acerca, abajo aleja ----------
@@ -118,28 +150,18 @@ canvas.addEventListener('wheel', e => {
   e.preventDefault()
   const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1)
   // el pellizco del trackpad llega como wheel + ctrl, con deltas mucho más chicos
-  zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom, CONFIG.zoom)
+  zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom, CONFIG.zoom); refrescar()
 }, { passive: false })
-
-// ---------- Panel ----------
-if (!CONFIG.ajustes) $('ajustes').remove()
-else {
-  for (const k of ['soltura', 'amortiguacion']) {
-    $(k).value = params[k]
-    $(k).addEventListener('input', () => { params[k] = +$(k).value; try { localStorage.setItem('camiseta-tela', JSON.stringify(params)) } catch {} })
-  }
-  $('malla').addEventListener('change', e => { if (wire) wire.visible = e.target.checked })
-}
 
 // ---------- Propuestas ----------
 const capas = new Capas(renderer)
 let estado = { ...CATALOGO.inicial }
 const componer = () => capas.componer(() => armarCapas(capas, estado), CATALOGO.acabados)
-  .then(listo => { if (listo && cloth) say('') }, err => { console.error(err); say(err.message) })
+  .then(listo => { refrescar(); if (listo && tela) say('') }, err => { console.error(err); say(err.message) })
 if (CONFIG.editor) estado = crearEditor($('editor'), {
   alCambiar: componer,
   precargar: urls => capas.precargar(urls),
-  mirar: lado => { if (cloth && lado) cloth.root.goal = lado === 'espalda' ? Math.PI : 0 },
+  mirar: lado => { if (tela && lado) tela.girar(lado === 'espalda' ? Math.PI : 0) },
 })
 else $('editor').remove()
 
@@ -148,37 +170,67 @@ try {
   const compuesta = componer()
   const gltf = await new GLTFLoader().loadAsync(CONFIG.modelo, e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`))
   gltf.scene.updateMatrixWorld(true)
-  let proxy = null; const meshes = []
-  gltf.scene.traverse(o => { if (o.userData.escena) { proxy = o; addLights(JSON.parse(o.userData.escena).luces) } })
-  gltf.scene.traverse(o => { if (o.isMesh && o !== proxy) meshes.push(o) })
+  let proxy = null, datos = {}; const mallas = []
+  gltf.scene.traverse(o => { if (o.userData.escena) { proxy = o; datos = JSON.parse(o.userData.escena); addLights(datos.luces) } })
+  gltf.scene.traverse(o => {
+    if (!o.isMesh || o === proxy) return
+    // con varios materiales, glTF parte la malla en un grupo con un hijo por material, en orden
+    const n = o.userData.materiales ? o : o.parent, nombres = (n.userData.materiales ?? '').split(',')
+    mallas.push({ o, rol: n.userData.rol, material: nombres[n === o ? 0 : n.children.indexOf(o)] })
+  })
   const box = new THREE.Box3().setFromObject(proxy), c = box.getCenter(new THREE.Vector3())
   box.getSize(half).multiplyScalar(0.5)
   scene.children.forEach(o => { if (o.isLight || o.type === 'Object3D') o.position.sub(c) })
-  for (const o of [proxy, ...meshes]) o.geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld))
-  cloth = new Cloth(proxy.geometry, params)
-  for (const o of meshes) {
-    cloth.bind(o.geometry)
-    const material = drape(o.material, cloth)
-    if (o.userData.rol === 'camiseta') vestir(material, capas, CATALOGO, renderer)
-    else if (CONFIG.parche) material.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.parche), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 })
-    if (o.userData.rol !== 'camiseta') material.roughness = 0.8
-    if (o.userData.rol !== 'camiseta') Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }) // apoyado encima, sin que la tela lo atraviese
-    const m = new THREE.Mesh(o.geometry, material)
-    m.frustumCulled = false; scene.add(m)
+  for (const o of [proxy, ...mallas.map(m => m.o)]) o.geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld))
+  V.luz.hdri ??= datos.hdri ?? 1; V.material.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
+  const ajustes = CONFIG.ajustes ? crearAjustes($('ajustes'), V, aplicar) : ($('ajustes').remove(), null)
+  tela = await Tela.crear(proxy.geometry, mallas.map(m => m.o.geometry), V.tela)
+  for (const { o, rol, material: nombre } of mallas) {
+    const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), tela)
+    const encima = k => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k }) // apoyado sobre la tela, sin que lo atraviese
+    if (nombre === 'Tag') {
+      m.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'parche.png'), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); encima(8)
+    } else if (nombre === 'Sewing') {
+      vestir(m, capas, CATALOGO, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
+    } else if (nombre === 'Stiff') vestir(m, capas, CATALOGO, 'stiff', CONFIG.texturas + 'stiff.png', fino, renderer)
+    else { vestir(m, capas, CATALOGO, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
+    const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; scene.add(malla)
   }
-  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(cloth.pos, 3)); g.setIndex(new THREE.BufferAttribute(cloth.tris, 1))
-  wire = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true, transparent: true, opacity: 0.35, depthTest: false }))
-  wire.frustumCulled = false; wire.visible = !!$('malla')?.checked; scene.add(wire)
-  await Promise.all([compuesta, estudio])
-  resize(); if ($('estado').textContent.startsWith('Cargando')) say('')
-  const clock = new THREE.Clock()
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.1)
-    if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix() }
-    cloth.update(dt, spin)
-    if (wire.visible) g.attributes.position.needsUpdate = true
-    renderer.render(scene, camera)
-  })
-} catch (err) { console.error(err); say('No se pudo cargar la camiseta') }
+  aplicar(); await Promise.all([compuesta, estudio]); resize()
+  await renderer.compileAsync(scene, camera)
+  if ($('estado').textContent.startsWith('Cargando')) say('')
 
-if (location.hostname === 'localhost') window.__app = { get cloth() { return cloth }, params, spin, camera, capas, componer, get estado() { return estado }, renderer }
+  // ---------- Cuadro a cuadro ----------
+  const reloj = new THREE.Clock(), rayo = new THREE.Raycaster(), centro = new THREE.Vector2(); let azar = 0, cuadros = 0, seguidos = 0, lento = 0, media = 16, limite = 1, corte = 0
+  const cuadro = (dt, pasos) => {
+    if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
+    if (tela.avanzar(dt, spin, pasos)) refrescar()
+    if (!pintar) return false
+    pintar--
+    if (ambienteViejo) iluminar()
+    let lente = 0
+    if (V.camara.apertura > 0) {
+      // Foco automático: lo que está en el centro. Desenfoque de una lente real (sensor de 24 mm).
+      rayo.setFromCamera(centro, camera); const h = tela.raycast(rayo.ray), d = h ? camera.position.z - h.point.z : distancia - half.z
+      foco += (d - foco) * (pasos ? 1 : 1 - Math.exp(-dt * 8)); if (Math.abs(d - foco) > 0.002) refrescar()
+      const f = V.camara.lente * camera.zoom, s = (foco + V.camara.foco / CM) * CM * 10
+      lente = f * f / (V.camara.apertura * Math.max(s - f, 1)) / 24
+    }
+    if (tela.quieta === false) azar = (azar + 0.137) % 1
+    efectos.dibujar(scene, camera, V.efectos, lente, foco + V.camara.foco / CM, azar)
+    return true
+  }
+  renderer.setAnimationLoop(t => {
+    const dt = Math.min(reloj.getDelta(), 0.1), dibujo = cuadro(dt)
+    // Resolución según lo que rinda la placa, medida solo en cuadros consecutivos
+    if (dibujo && ++seguidos > 5) {
+      media += (dt * 1000 - media) * 0.08; cuadros++
+      if (media > 21 && cuadros > 40 && calidad > 0.5) { limite = calidad; calidad = Math.max(0.5, calidad * 0.85); cuadros = 0; media = 16; resize() }
+      else if (media < 17.5 && cuadros > 400 && calidad < limite * 0.86) { calidad = Math.min(1, calidad / 0.85); cuadros = 0; resize() }
+    } else if (!dibujo) seguidos = 0
+    if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}`) }
+  })
+  // Para pruebas: avance exacto, sin depender del reloj
+  if (LOCAL) window.__app = { tela, V, spin, camera, capas, componer, renderer, efectos, scene, aplicar, resize, cuadro, get calidad() { return calidad },
+    async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }
+} catch (err) { console.error(err); say('No se pudo cargar la camiseta') }

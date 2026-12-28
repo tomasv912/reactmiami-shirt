@@ -23,6 +23,7 @@ while not lleno.all() and n < 60:
         r, m = P(rgb, d, eje), P(lleno, d, eje); g = m & ~lleno; rgb[g] = r[g]; lleno |= g
 Image.fromarray(rgb.astype(np.uint8)).save(out + '.webp', quality=95, method=6)
 
+# crema = color de los logos
 crema = np.array([255, 243, 222]); d = np.linalg.norm(rgb - crema, axis=2); a = np.clip((95 - d) / 60, 0, 1)
 a[int(H * .955):] = 0; a[:int(H * .045), :int(W * .505)] = 0; a[borde] = 0  # sin puños ni cuello
 m = np.dstack([np.broadcast_to(crema, rgb.shape), a * 255]).astype(np.uint8); Image.fromarray(m, 'RGBA').save(out + '-impreso.png', optimize=True)

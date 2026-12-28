@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+import * as THREE from '../vendor/three.module.min.js' // ruta directa: el hilo de la simulación no ve el importmap
 
 // Simulación de tela (XPBD con subpasos) sobre una malla liviana.
 //  - Las aristas casi no se estiran: es lo que hace que se lea como tela y no como goma.
@@ -8,7 +8,8 @@ import * as THREE from 'three'
 //  - Cuello y puños (`rigid`) son piezas que se mueven enteras y conservan su forma.
 //  - La tela choca contra sí misma, para que los pliegues no se crucen.
 //  - Un torso invisible evita que el frente atraviese la espalda.
-const SUB = 8, STEP = 1 / 60, H = STEP / SUB, THICK = 0.05
+export const CM = 39 // centímetros por unidad: la camiseta mide unos 74 cm de alto
+const SUB = 8, STEP = 1 / 60, H = STEP / SUB, RATE = 1 / STEP, THICK = 0.05
 const mix = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep
 const V = THREE.Vector3
 const MA = new Float64Array(9), w1 = new V(), a1 = new V(), b1 = new V(), q1 = new THREE.Quaternion()
@@ -73,6 +74,7 @@ export class Cloth {
     const order = A.map((_, i) => i); let s = 7
     for (let i = order.length - 1; i > 0; i--) { s = (s * 16807) % 2147483647; const j = s % (i + 1);[order[i], order[j]] = [order[j], order[i]] }
     this.ca = Uint16Array.from(order, i => A[i]); this.cb = Uint16Array.from(order, i => B[i])
+    this.ca3 = Uint32Array.from(this.ca, i => i * 3); this.cb3 = Uint32Array.from(this.cb, i => i * 3)
     this.cl = Float32Array.from(order, i => L[i]); this.ck = Uint8Array.from(order, i => C[i])
   }
 
@@ -199,6 +201,7 @@ export class Cloth {
       geometry.setAttribute('cIdx' + k, new THREE.BufferAttribute(idx[k], 4))
       geometry.setAttribute('cWgt' + k, new THREE.BufferAttribute(wgt[k], 4))
     }
+    return { idx, wgt }
   }
 
   upload() {
@@ -215,15 +218,7 @@ export class Cloth {
     this.texture.needsUpdate = true
   }
 
-  raycast(ray) {
-    const P = this.pos, T = this.tris, a = new V(), b = new V(), c = new V(), h = new V(); let best = null, bd = 1e9
-    for (let i = 0; i < T.length; i += 3) {
-      if (!ray.intersectTriangle(a.fromArray(P, T[i] * 3), b.fromArray(P, T[i + 1] * 3), c.fromArray(P, T[i + 2] * 3), false, h)) continue
-      const d = h.distanceToSquared(ray.origin)
-      if (d < bd) { bd = d; best = { point: h.clone(), i: T[i] } }
-    }
-    return best
-  }
+  raycast(ray) { return tocar(ray, this.pos, this.tris) }
 
   // Partículas alrededor de un punto, caminando por la superficie
   patch(hit, radius) {
@@ -239,12 +234,12 @@ export class Cloth {
 
   startDrag(hit) {
     this.hover = null
-    const items = this.patch(hit, 0.17).map(o => ({ ...o, from: new V().fromArray(this.pos, o.i * 3) }))
+    const items = this.patch(hit, this.params.agarre / CM).map(o => ({ ...o, from: new V().fromArray(this.pos, o.i * 3) }))
     this.drag = { items, start: hit.point.clone(), want: new V(), now: new V(), k: 0 }
   }
   moveDrag(point) {
     if (!this.drag) return
-    const d = this.drag.want.subVectors(point, this.drag.start), l = d.length(), max = 0.5
+    const d = this.drag.want.subVectors(point, this.drag.start), l = d.length(), max = this.params.recorrido / CM
     if (l > 1e-5) d.multiplyScalar(max * Math.tanh(l / max) / l)
   }
   endDrag() { this.drag = null }
@@ -259,10 +254,11 @@ export class Cloth {
   update(dt, spin) {
     this.clock = Math.min(this.clock + dt, STEP * 3)
     let moved = false
-    if (this.idle && !spin.active) { this.clock = 0; return }
+    if (this.idle && !spin.active) { this.clock = 0; return false }
     while (this.clock >= STEP) { this.clock -= STEP; this.step(spin); moved = true }
-    if (!moved) return
+    if (!moved) return false
     this.computeNormals(this.pos); this.frames(this.pos, this.quat, true); this.measureFolds(); this.upload()
+    return true
   }
 
   // Pares de partículas que están cerca ahora pero no lo estaban en reposo. Se buscan una vez por paso.
@@ -288,11 +284,11 @@ export class Cloth {
   // Quieta y sin nadie tocándola, no hay nada que calcular
   get idle() {
     const r = this.root
-    return this.still > 40 && !this.drag && !this.hover && r.goal == null && Math.abs(r.yawVel) < 0.002 && Math.abs(r.pitchTo - r.pitch) < 0.0005
+    return this.still > 40 && !this.drag && !(this.hover?.fade > 0.02) && r.goal == null && Math.abs(r.yawVel) < 0.002 && Math.abs(r.pitchTo - r.pitch) < 0.0005
   }
 
   step(spin) {
-    const { soltura, amortiguacion, rigidez = 0.4 } = this.params, r = this.root, g = this.drag
+    const { balanceo, doblado, memoria, amortiguacion, friccion, aire, cuello } = this.params, r = this.root, g = this.drag
     // Giro con peso: sigue al puntero sin saltos y frena solo
     if (spin.active) r.goal = null
     if (r.goal != null) { // giro pedido desde el panel, por el camino más corto
@@ -316,15 +312,15 @@ export class Cloth {
     const h = this.hover; if (h) { h.motion.multiplyScalar(0.86); if (++h.age > 90) h.fade = (h.fade ?? 1) * 0.97; else h.fade = 1 }
 
     const P = this.pos, O = this.old, U = this.vel, N = this.normal, L = this.loose, B = this.before
-    const damp = mix(0.2, 2.4, amortiguacion), airN = mix(0.8, 5, amortiguacion), airT = airN * 0.15
-    const bend = 1 / mix(5000, 600, soltura) / (H * H), stretch = 1e-7 / (H * H)
-    const { ca, cb, cl, ck, core } = this, kb = 1 / (2 + bend), ks = 1 / (2 + stretch)
+    const damp = amortiguacion, airN = aire, airT = airN * 0.15
+    const bend = 1 / doblado / (H * H), stretch = 1e-7 / (H * H)
+    const { ca3: ca, cb3: cb, cl, ck, core } = this, kb = 1 / (2 + bend), ks = 1 / (2 + stretch)
     const cos = Math.cos(-r.yaw), sin = Math.sin(-r.yaw)
     this.computeNormals(P)
     // Memoria local: cada punto tiende al desplazamiento de sus vecinos. Reparte los pliegues y deshace pellizcos.
-    const M = this.local ??= new Float32Array(n * 3), local = mix(260, 10, soltura)
+    const M = this.local ??= new Float32Array(n * 3), local = memoria
     // Fricción interna: iguala la velocidad con la de los vecinos. Mata el temblor, deja vivir los pliegues.
-    const F = this.mean ??= new Float32Array(n * 3), rub = mix(0.08, 0.34, amortiguacion)
+    const F = this.mean ??= new Float32Array(n * 3), rub = friccion, caida = 2 * Math.PI / balanceo
     for (let i = 0, o = 0; i < n; i++, o += 3) {
       const from = this.start[i], to = this.start[i + 1], m = 1 / (to - from); let x = 0, y = 0, z = 0, a = 0, b = 0, c = 0
       for (let k = from; k < to; k++) { const j = this.link[k]; x += U[j]; y += U[j + 1]; z += U[j + 2]; a += P[j] - B[j]; b += P[j + 1] - B[j + 1]; c += P[j + 2] - B[j + 2] }
@@ -334,7 +330,7 @@ export class Cloth {
     // Constantes por partícula: se calculan una vez por paso, no por subpaso
     const KK = this.kk ??= new Float32Array(n), CC = this.cc ??= new Float32Array(n), DD = this.dd ??= new Float32Array(n), brake = 1 - Math.exp(-airN * H)
     for (let i = 0; i < n; i++) {
-      const w = mix(48, mix(6, 3, soltura) * (1 + 0.4 * this.sleeve[i]), smooth(L[i], 0, 0.75) ** 0.45)
+      const w = mix(48, caida * (1 + 0.4 * this.sleeve[i]), smooth(L[i], 0, 0.75) ** 0.45)
       KK[i] = w * w; CC[i] = damp + (1 - smooth(L[i], 0, 0.35)) * 60; DD[i] = 1 / (1 + H * (CC[i] + airT) + H * H * (KK[i] + local))
     }
     let fast = 0
@@ -343,10 +339,9 @@ export class Cloth {
       const f = s / SUB
       for (let i = 0, o = 0; i < n; i++, o += 3) {
         const k = KK[i], c = CC[i], den = DD[i], vd = (U[o] * N[o] + U[o + 1] * N[o + 1] + U[o + 2] * N[o + 2]) * brake
-        for (let a = 0; a < 3; a++) {
-          O[o + a] = P[o + a]
-          const t = mix(B[o + a], T[o + a], f), tv = (T[o + a] - B[o + a]) / STEP
-          U[o + a] = (U[o + a] - vd * N[o + a] + H * (k * (t - P[o + a]) + local * (t + M[o + a] - P[o + a]) + c * tv)) * den
+        for (let a = o; a < o + 3; a++) {
+          const p = O[a] = P[a], d = T[a] - B[a], t = B[a] + d * f - p
+          U[a] = (U[a] - vd * N[a] + H * (k * t + local * (t + M[a]) + c * d * RATE)) * den
         }
       }
       if (h) for (const { i, w } of h.items) {
@@ -359,7 +354,7 @@ export class Cloth {
         P[o] += (from.x + g.now.x - P[o]) * a; P[o + 1] += (from.y + g.now.y - P[o + 1]) * a; P[o + 2] += (from.z + g.now.z - P[o + 2]) * a
       }
       for (let c = 0; c < ca.length; c++) {
-        const a = ca[c] * 3, b = cb[c] * 3, x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]
+        const a = ca[c], b = cb[c], x = P[a] - P[b], y = P[a + 1] - P[b + 1], z = P[a + 2] - P[b + 2]
         const l = Math.sqrt(x * x + y * y + z * z) || 1e-9, m = (cl[c] - l) / l * (ck[c] ? kb : ks)
         P[a] += x * m; P[a + 1] += y * m; P[a + 2] += z * m; P[b] -= x * m; P[b + 1] -= y * m; P[b + 2] -= z * m
       }
@@ -369,7 +364,7 @@ export class Cloth {
         const l = Math.sqrt(q), m = (THICK - l) / l * 0.4
         P[a] += x * m; P[a + 1] += y * m; P[a + 2] += z * m; P[b] -= x * m; P[b + 1] -= y * m; P[b + 2] -= z * m
       }
-      for (const p of this.pieces) this.holdPiece(p, rigidez)
+      for (const p of this.pieces) this.holdPiece(p, cuello)
       // Torso invisible (en el espacio que gira con la camiseta)
       for (let i = 0, o = 0; i < n; i++, o += 3) {
         const x = P[o] - r.off.x, z = P[o + 2] - r.off.z - Math.sin(r.pitch) * R[o + 1]
@@ -386,6 +381,17 @@ export class Cloth {
     this.still = fast < 0.0004 ? (this.still ?? 0) + 1 : 0
   }
 }
+
+// Primer triángulo que cruza el rayo
+export function tocar(ray, P, T) {
+  const a = new V(), b = new V(), c = new V(), h = new V(); let best = null, bd = 1e9
+  for (let i = 0; i < T.length; i += 3) {
+    if (!ray.intersectTriangle(a.fromArray(P, T[i] * 3), b.fromArray(P, T[i + 1] * 3), c.fromArray(P, T[i + 2] * 3), false, h)) continue
+    const d = h.distanceToSquared(ray.origin)
+    if (d < bd) { bd = d; best = { point: h.clone(), i: T[i] } }
+  }
+  return best
+  }
 
 // Inyecta la deformación en cualquier material de three (también en el de sombras)
 export function drape(material, cloth, shade = true) {

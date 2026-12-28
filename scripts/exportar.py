@@ -6,8 +6,9 @@ El GLB lleva la camiseta con sus materiales, una malla liviana ("proxy") para si
 y las luces de la escena (glTF no soporta luces Area, van como datos).
 Del rig usa los pesos: 'raiz' queda sujeta y cada hueso más abajo en la cadena cae más suelto.
 """
-import bpy, json, math, sys
+import bpy, bmesh, json, math, sys
 from mathutils import Matrix
+from mathutils.kdtree import KDTree
 
 src, dst = sys.argv[1:3]
 bpy.ops.wm.open_mainfile(filepath=src, use_scripts=False)
@@ -16,6 +17,7 @@ C = Matrix.Rotation(-math.pi / 2, 4, 'X')  # Z arriba -> Y arriba
 
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 # Solo lo visible: la malla más grande es la camiseta; el resto (parche, etc.) la acompaña con su propio material
+sin_canto = None
 meshes = [o for o in scene.objects if o.type == 'MESH' and not o.hide_get() and not o.hide_render and any(m.type == 'ARMATURE' for m in o.modifiers)]
 shirt = max(meshes, key=lambda o: len(o.data.vertices))
 depth = {b.name: len(b.parent_recursive) for b in rig.data.bones}
@@ -24,24 +26,17 @@ deepest = max(depth.values()) or 1
 lights = []
 for o in scene.objects:
     if o.type != 'LIGHT' or o.hide_render: continue
-    p, q, _ = (C @ o.matrix_world).decompose()
+    p, q, esc = (C @ o.matrix_world).decompose()
     l = o.data
     lights.append(dict(type=l.type, energy=l.energy, color=list(l.color), pos=list(p), quat=[q.x, q.y, q.z, q.w],
-                       w=getattr(l, 'size', 0), h=l.size_y if l.type == 'AREA' and l.shape in ('RECTANGLE', 'ELLIPSE') else getattr(l, 'size', 0),
+                       w=getattr(l, 'size', 0) * esc.x, h=(l.size_y if l.type == 'AREA' and l.shape in ('RECTANGLE', 'ELLIPSE') else getattr(l, 'size', 0)) * esc.y,
                        angle=getattr(l, 'spot_size', 0), blend=getattr(l, 'spot_blend', 0)))
-missing = []
-for i in bpy.data.images:
-    if i.source == 'FILE' and not i.packed_file and not i.has_data:
-        try: i.reload(); i.pixels[0]
-        except Exception: missing.append(i)
-paths = [i.filepath for i in missing]
-for o in meshes:  # sin la imagen, el material queda blanco en lugar de fallar
-    for m in o.data.materials:
-        for n in list(m.node_tree.nodes) if m and m.node_tree else []:
-            if n.type == 'TEX_IMAGE' and n.image in missing:
-                for l in list(n.outputs[0].links):
-                    if l.to_socket.name == 'Base Color': l.to_socket.default_value = (1, 1, 1, 1)
-                m.node_tree.nodes.remove(n)
+# Materiales: los valores sueltos del Principled. Las texturas las saca scripts/texturas.py.
+mats = {}
+for m in {m for o in meshes for m in o.data.materials if m}:
+    n = next((n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+    if n: mats[m.name] = {k: n.inputs[k].default_value for k in ('Roughness', 'Metallic') if not n.inputs[k].is_linked}
+fondo = next((n.inputs['Strength'].default_value for n in scene.world.node_tree.nodes if n.type == 'BACKGROUND'), 1) if scene.world else 1
 
 # Malla final: modificadores aplicados, pesos conservados
 def solo(o):
@@ -51,34 +46,43 @@ for o in meshes:
     if o.data.users > 1: o.data = o.data.copy()
     for m in list(o.modifiers):
         if m.type == 'ARMATURE': o.modifiers.remove(m)
-        else: bpy.ops.object.modifier_apply(modifier=m.name)
+        else:
+            if m.type == 'SUBSURF': m.levels = min(m.levels, 1)
+            if m.type == 'SOLIDIFY' and o == shirt: sin_canto = len(o.data.vertices); m.use_rim_only = True  # el espesor solo se ve en los bordes
+            bpy.ops.object.modifier_apply(modifier=m.name)
     world = o.matrix_world.copy(); o.parent = None; o.matrix_world = world
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    o['rol'] = 'camiseta' if o == shirt else 'extra'
+    o['materiales'] = ','.join(m.name if m else '' for m in o.data.materials)
+    o['rol'] = 'camiseta' if o == shirt else o.name.lower()
 
 # Oclusión ambiental por vértice
 scene.render.engine = 'CYCLES'; scene.cycles.samples = 48
 if scene.world: scene.world.light_settings.distance = 0.6
-for o in meshes:
-    solo(o)
-    ao = o.data.color_attributes.new('ao_bake', 'FLOAT_COLOR', 'POINT'); o.data.color_attributes.active_color = ao
-    bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
-    values = [d.color[0] for d in ao.data]
-    o.data.color_attributes.remove(o.data.color_attributes['ao_bake'])
-    o.data.attributes.new('_ao', 'FLOAT', 'POINT').data.foreach_set('value', values)
+for o in meshes: o.hide_render = o != shirt  # lo que va apoyado encima mancharía la tela
+solo(shirt)
+ao = shirt.data.color_attributes.new('ao_bake', 'FLOAT_COLOR', 'POINT'); shirt.data.color_attributes.active_color = ao
+bpy.ops.object.bake(type='AO', target='VERTEX_COLORS')
+values = [d.color[0] for d in ao.data]
+shirt.data.color_attributes.remove(shirt.data.color_attributes['ao_bake'])
+arbol = KDTree(len(values))
+for v in shirt.data.vertices: arbol.insert(v.co, v.index)
+arbol.balance()
+for o in meshes:  # y toma la del punto de tela más cercano
+    v = values if o == shirt else [max((values[i] for _, i, _ in arbol.find_n(x.co, 6)), default=1) for x in o.data.vertices]
+    o.data.attributes.new('_ao', 'FLOAT', 'POINT').data.foreach_set('value', v)
 
-# Zonas rígidas (cuello, tapeta y puños). Si el modelo trae un grupo de vértices 'rigido', manda ese;
-# si no, salen de la plantilla UV: banda de arriba y banda de abajo de las mangas.
+# Zonas rígidas: lo que tenga el material 'Stiff' (o un grupo de vértices 'rigido', si existe)
 if 'rigido' not in shirt.vertex_groups:
-    g = shirt.vertex_groups.new(name='rigido'); uv = shirt.data.uv_layers.active.data; zona = set()
-    for l in shirt.data.loops:
-        x, y = uv[l.index].uv; y = 1 - y
-        if y > .966 or (y < .045 and x < .6): zona.add(l.vertex_index)
-    g.add(list(zona), 1.0, 'REPLACE')
+    g = shirt.vertex_groups.new(name='rigido'); s = shirt.data.materials.find('Stiff')
+    g.add(list({v for p in shirt.data.polygons if p.material_index == s for v in p.vertices}) if s >= 0 else [], 1.0, 'REPLACE')
 
 # Proxy de simulación
+# (sin el canto de los bordes: ese espesor es solo visual)
 proxy = shirt.copy(); proxy.data = shirt.data.copy(); proxy.name = 'proxy'; scene.collection.objects.link(proxy)
-solo(proxy); del proxy['rol']
+solo(proxy); del proxy['rol'], proxy['materiales']
+if sin_canto:
+    b = bmesh.new(); b.from_mesh(proxy.data); b.verts.ensure_lookup_table()
+    bmesh.ops.delete(b, geom=b.verts[sin_canto:], context='VERTS'); b.to_mesh(proxy.data); b.free()
 d = proxy.modifiers.new('d', 'DECIMATE'); d.ratio = 5000 / sum(len(p.vertices) - 2 for p in proxy.data.polygons); d.use_collapse_triangulate = True
 bpy.ops.object.modifier_apply(modifier='d')
 me = proxy.data
@@ -101,10 +105,9 @@ me.attributes.new('_sleeve', 'FLOAT', 'POINT').data.foreach_set('value', sleeve)
 me.attributes.new('_rigid', 'FLOAT', 'POINT').data.foreach_set('value', rigid)
 for o in (*meshes, proxy): o.vertex_groups.clear()
 shirt.name = 'camiseta'
-proxy['escena'] = json.dumps(dict(luces=lights))
+proxy['escena'] = json.dumps(dict(luces=lights, materiales=mats, hdri=fondo))
 
 for o in (*meshes, proxy): o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=True, export_attributes=True, export_extras=True,
-                          export_skins=False, export_animations=False, export_yup=True)
+                          export_skins=False, export_materials='PLACEHOLDER', export_animations=False, export_yup=True)
 print('OK', len(shirt.data.vertices), 'vértices;', len(me.vertices), 'partículas;', len(lights), 'luces;', len(meshes), 'mallas')
-if paths: print('FALTAN (no empaquetados):', *paths, sep='\n  ')
