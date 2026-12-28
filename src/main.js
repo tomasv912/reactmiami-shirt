@@ -125,14 +125,15 @@ else {
 
 // ---------- Propuestas ----------
 const capas = new Capas(renderer)
-let estado = { ...CATALOGO.inicial, zonas: {} }
+let estado = { ...CATALOGO.inicial }
 const componer = () => capas.componer(() => armarCapas(capas, estado), CATALOGO.acabados)
   .then(listo => { if (listo && cloth) say('') }, err => { console.error(err); say(err.message) })
 if (CONFIG.editor) estado = crearEditor($('editor'), {
   alCambiar: componer,
+  precargar: urls => capas.precargar(urls),
   mirar: lado => { if (cloth && lado) cloth.root.goal = lado === 'espalda' ? Math.PI : 0 },
 })
-else $('propuesta').remove()
+else $('editor').remove()
 
 // ---------- Arranque ----------
 try {
@@ -149,7 +150,10 @@ try {
   cloth = new Cloth(proxy.geometry, params)
   for (const o of meshes) {
     cloth.bind(o.geometry)
-    const m = new THREE.Mesh(o.geometry, vestir(drape(o.material, cloth), capas, CATALOGO, renderer))
+    const material = drape(o.material, cloth)
+    if (o.userData.rol === 'camiseta') vestir(material, capas, CATALOGO, renderer)
+    else if (CONFIG.parche) material.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.parche), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 })
+    const m = new THREE.Mesh(o.geometry, material)
     m.frustumCulled = false; scene.add(m)
   }
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(cloth.pos, 3)); g.setIndex(new THREE.BufferAttribute(cloth.tris, 1))

@@ -18,12 +18,11 @@ export class Capas {
     this.scene = new THREE.Scene()
     // Se mezcla en sRGB, igual que Figma o Photoshop; el material lo pasa a lineal al leerlo.
     this.shader = new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: null }, conMapa: { value: 0 }, mascara: { value: 0 }, tinte: { value: new THREE.Vector3(1, 1, 1) }, valor: { value: new THREE.Vector4() }, paso: { value: 0 } },
+      uniforms: { tMap: { value: null }, conMapa: { value: 0 }, tinte: { value: new THREE.Vector3(1, 1, 1) }, valor: { value: new THREE.Vector4() }, paso: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4((modelMatrix * vec4(position, 1.0)).xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tMap; uniform float conMapa, mascara, paso; uniform vec3 tinte; uniform vec4 valor;
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tMap; uniform float conMapa, paso; uniform vec3 tinte; uniform vec4 valor;
         void main() {
           vec4 t = conMapa > 0.5 ? texture2D(tMap, vUv) : vec4(1.0); // premultiplicada
-          if (mascara > 0.5) t = vec4(t.r);
           gl_FragColor = paso < 0.5 ? vec4(t.rgb * tinte, t.a) : vec4(valor.xyz * t.a, t.a);
         }`,
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -47,6 +46,8 @@ export class Capas {
     }
     return this.cache.get(url)
   }
+
+  precargar(urls) { for (const u of urls) this.textura(u).catch(() => {}) }
 
   // Escribe con una tipografía hecha imagen. Devuelve una capa por letra.
   async texto(txt, fuente, lugar, extra) {
@@ -92,7 +93,7 @@ export class Capas {
       lista.forEach((c, i) => {
         if (i === lista.length - 1) rt.texture.generateMipmaps = true // una sola vez, al final
         const a = acabados[c.acabado] ?? {}, [u0, v0, u1, v1] = c.uv ?? [0, 0, 1, 1]
-        usadas.add(c.map); u.tMap.value = c.map ?? null; u.conMapa.value = c.map ? 1 : 0; u.mascara.value = c.mascara ? 1 : 0; u.paso.value = paso
+        usadas.add(c.map); u.tMap.value = c.map ?? null; u.conMapa.value = c.map ? 1 : 0; u.paso.value = paso
         const h = parseInt((c.tinte ?? '#ffffff').slice(1), 16); u.tinte.value.set((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255)
         u.valor.value.set(1, a.roughness ?? 0.5, a.metalness ?? 0, 1)
         uv.setXY(0, u0, v0); uv.setXY(1, u1, v0); uv.setXY(2, u1, v1); uv.setXY(3, u0, v1); uv.needsUpdate = true

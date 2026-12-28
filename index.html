@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
-<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja. Fondo negro, con un panel para elegir diseño, colores, sponsor, acabado, nombre y número. Es un configurador de camisetas.">
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja. Fondo negro, con flechas a los lados de la camiseta para cambiar diseño, sponsor y dorsal. Es un configurador de camisetas.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400&display=swap">
@@ -27,22 +27,16 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 input[type=checkbox]{appearance:none;width:14px;height:14px;border:1px solid #fff}
 input[type=checkbox]:checked{background:#fff;box-shadow:inset 0 0 0 2px #000}
 :is(summary,input):focus-visible{outline:1px solid #fff;outline-offset:2px}
-#propuesta{position:fixed;left:8px;top:4px;width:244px;max-height:calc(100% - 8px);overflow-y:auto;scrollbar-width:none}
-#propuesta summary{margin:0;justify-content:flex-start}
-#editor{gap:16px;padding-bottom:16px;background:none}
-.grupo>span,.campo{display:block;color:#9a9a9a}
-.zonas{display:grid;gap:16px}
-.opciones{display:flex;flex-wrap:wrap;column-gap:14px}
-button{font:inherit;color:#fff;background:none;border:0;padding:0;cursor:pointer}
-.opciones button{min-height:28px;color:#9a9a9a}
-.opciones button:hover{color:#fff}
-.opciones [aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:5px}
-.colores{display:flex;gap:4px;margin-top:4px}
-.colores button{width:28px;height:28px;border:1px solid #555;box-shadow:inset 0 0 0 3px #000}
-.colores [aria-pressed=true]{border-color:#fff}
-input[type=text]{display:block;width:100%;height:36px;border:0;border-bottom:1px solid #555;border-radius:0;background:none;color:#fff;font:inherit;outline:0}
-input[type=text]:focus{border-color:#fff}
-button:focus-visible{outline:1px solid #fff;outline-offset:2px}
+#editor{position:fixed;inset:0;margin:auto;height:62vh;width:min(100vw - 24px,64vh + 380px);display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;mix-blend-mode:difference}
+.fila-op{display:flex;justify-content:space-between}
+.fila-op>button{pointer-events:auto;display:flex;align-items:center;gap:12px;height:56px;min-width:150px;padding:0 8px;border:0;background:none;color:#fff;font:inherit;cursor:pointer;touch-action:manipulation}
+.fila-op>button:last-child{justify-content:flex-end;text-align:right}
+.fila-op svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;transition:transform .15s}
+.fila-op>button:first-child:hover svg{transform:translateX(-4px)}
+.fila-op>button:last-child:hover svg{transform:translateX(4px)}
+.fila-op>button:focus-visible{outline:1px solid #fff}
+@media(max-width:700px){.fila-op>button{min-width:0;padding:0 4px;gap:6px}}
+@media(prefers-reduced-motion:reduce){.fila-op svg{transition:none}}
 #estado{position:fixed;inset:0;margin:auto;width:max-content;max-width:90vw;height:20px;pointer-events:none}
 #estado[hidden]{display:none}
 </style>
@@ -50,10 +44,7 @@ button:focus-visible{outline:1px solid #fff;outline-offset:2px}
 </head>
 <body>
 <canvas id="escena" tabindex="0" role="application" aria-label="Camiseta 3D. Flechas izquierda y derecha para rotarla."></canvas>
-<details id="propuesta" open>
-  <summary>Propuesta</summary>
-  <div class="panel" id="editor"></div>
-</details>
+<div id="editor"></div>
 <details id="ajustes">
   <summary>Ajustes</summary>
   <div class="panel">

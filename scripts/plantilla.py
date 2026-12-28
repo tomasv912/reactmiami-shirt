@@ -18,7 +18,7 @@ def leer(ruta='models/camiseta.glb'):
         a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]
         c = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[a['type']]; t = {5126: '<f4', 5123: '<u2', 5125: '<u4'}[a['componentType']]
         return np.frombuffer(B, t, a['count'] * c, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, c)
-    p = next(p for m in j['meshes'] for p in m['primitives'] if 'TEXCOORD_0' in p['attributes'])
+    p = max((p for m in j['meshes'] for p in m['primitives'] if 'TEXCOORD_0' in p['attributes']), key=lambda p: j['accessors'][p['indices']]['count'])
     return acc(p['attributes']['POSITION']), acc(p['attributes']['TEXCOORD_0']), acc(p['indices']).reshape(-1, 3).astype(int)
 
 def islas(P, U, T):
@@ -36,6 +36,7 @@ def islas(P, U, T):
 
 def nombre(c, tris):
     if tris < 400: return 'Tapeta'
+    if tris < 2000 and abs(c[0]) > 0.5: return 'Puño'
     if c[1] > 0.7: return 'Cuello'
     if abs(c[0]) > 0.3: return 'Manga izquierda' if c[0] > 0 else 'Manga derecha'
     return 'Frente' if c[2] > 0 else 'Espalda'
@@ -53,14 +54,14 @@ def piezas():
     borde = [e for e, n in cnt.items() if n == 1]
     ady = defaultdict(list)
     for a, b in borde: ady[a].append(b); ady[b].append(a)
-    loops, visto = [], set()
-    for s in ady:
-        if s in visto: continue
-        l = [s]; visto.add(s)
-        while True:
-            sig = [x for x in ady[l[-1]] if x not in visto]
+    loops, libres = [], {tuple(sorted(e)) for e in borde}
+    while libres:  # recorre aristas, no vértices: un contorno puede tocarse a sí mismo
+        l = list(next(iter(libres))); libres.discard(tuple(sorted(l)))
+        while l[-1] != l[0]:
+            sig = [x for x in ady[l[-1]] if tuple(sorted((l[-1], x))) in libres]
             if not sig: break
-            l.append(sig[0]); visto.add(sig[0])
+            libres.discard(tuple(sorted((l[-1], sig[0])))); l.append(sig[0])
+        if l[-1] == l[0]: l.pop()
         if len(l) > 8: loops.append(l)
     return P, U, T, isl, nombres, borde, loops, pk
 
@@ -120,7 +121,7 @@ def main():
         if not costuras[t['id']]['muescas']: marca(a, b, chr(65 + t['id']), 46)
     svg += ['</g>', '<g id="textos" text-anchor="middle" dominant-baseline="central">']
     for i, n in nombres.items():
-        if n == 'Tapeta': continue
+        if n in ('Tapeta', 'Puño'): continue
         q = U[np.unique(T[isl[T[:, 0]] == i])] * N; lo, hi = q.min(0), q.max(0)
         x, y, s = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 40 if n == 'Cuello' else 84
         if s == 84: y = lo[1] + (hi[1] - lo[1]) * .62

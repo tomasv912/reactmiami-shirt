@@ -14,17 +14,12 @@ P, U, T, isl, nombres, *_ = piezas()
 def pieza(nombre, sangrado=12):
     im = Image.new('L', (M, M)); d = ImageDraw.Draw(im)
     for t in T:
-        if nombres[isl[t[0]]] == nombre: d.polygon([tuple(U[i] * M) for i in t], fill=255)
+        if nombres[isl[t[0]]].startswith(nombre): d.polygon([tuple(U[i] * M) for i in t], fill=255)
     return np.array(im.filter(ImageFilter.MaxFilter(sangrado * 2 + 1))) > 0
 y, x = np.mgrid[0:M, 0:M]; y3 = np.zeros((M, M), np.float32)
-frente, espalda, mi, md, cuello, tapeta = (pieza(n) for n in ('Frente', 'Espalda', 'Manga izquierda', 'Manga derecha', 'Cuello', 'Tapeta'))
+frente, espalda, mangas, cuello, tapeta = (pieza(n) for n in ('Frente', 'Espalda', 'Manga', 'Cuello', 'Tapeta'))
+puños = (mangas | pieza('Puño')) & (y > .966 * M)
 
-def mascara(m, nombre):
-    a = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.7)); im = Image.new('RGBA', (M, M), 'white'); im.putalpha(a); im.save(OUT + nombre, optimize=True)
-puño = (mi | md) & (y > .966 * M)
-mascara(cuello | tapeta | puño, 'mascara-detalles.png')
-franja = (((x - .2379 * M + 52) // 104) % 2 == 0) & frente | (((x - .6712 * M + 52) // 104) % 2 == 0) & espalda
-mascara(franja, 'mascara-franjas.png')
 # Banda horizontal: misma altura real en frente, espalda y mangas (usa la posición 3D, no los UV)
 from collections import defaultdict
 alto = Image.new('F', (M, M)); 
@@ -42,11 +37,19 @@ for _ in range(12):  # sangrado
     for ax_, sh in ((0, 1), (0, -1), (1, 1), (1, -1)):
         r = np.roll(buf, sh, ax_); g = np.isnan(buf) & ~np.isnan(r); buf[g] = r[g]
 h = np.nan_to_num(buf, nan=9)
-mascara((h < .3) & (h > -.02) & (frente | espalda), 'mascara-banda.png')
-# Base a todo color
-t = np.clip((h + .95) / 1.7, 0, 1)[..., None]; A, B = np.array([18, 22, 74]), np.array([230, 52, 92])
-rgb = A * (1 - t) + B * t + np.random.default_rng(1).normal(0, 1.2, (M, M, 1))
-Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).save(OUT + 'base-degrade.jpg', quality=92)
+# Bases: una imagen a todo color por diseño
+hexa = lambda c: np.array([int(c[i:i + 2], 16) for i in (1, 3, 5)], float)
+def base(nombre, fondo, detalles, m=None, color=None):
+    im = np.broadcast_to(hexa(fondo) if isinstance(fondo, str) else fondo, (M, M, 3)).copy()
+    if m is not None: im[m] = hexa(color)
+    im[cuello | tapeta | puños] = hexa(detalles)
+    Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(OUT + f'base-{nombre}.jpg', quality=93, subsampling=0)
+base('lisa', '#d8232f', '#ffffff')
+franja = (((x - .2379 * M + 52) // 104) % 2 == 0) & frente | (((x - .6712 * M + 52) // 104) % 2 == 0) & espalda
+base('franjas', '#ffffff', '#111113', franja, '#6db9ea')
+base('banda', '#14164a', '#d8232f', (h < .3) & (h > -.02) & (frente | espalda), '#d8232f')
+t = np.clip((h + .95) / 1.7, 0, 1)[..., None]
+base('degrade', hexa('#12164a') * (1 - t) + hexa('#e6345c') * t + np.random.default_rng(1).normal(0, 1.2, (M, M, 1)), '#14164a')
 
 # Tipografía como imagen: una grilla para letras y otra para números, con tratamiento de línea interior
 def grilla(chars, cols, w, h, px, archivo):
