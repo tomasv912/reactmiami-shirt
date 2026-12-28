@@ -23,18 +23,26 @@ const scene = new THREE.Scene()
 scene.background = new THREE.Color(0)
 const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 40)
 
-// Estudio de tres softboxes: reemplazo del HDRI hasta que venga empaquetado en el .blend
-{
+// El HDRI de la escena más un relleno frontal: sin él, el frente queda casi a oscuras, como en Blender
+const estudio = new THREE.TextureLoader().loadAsync(CONFIG.estudio).then(map => {
+  map.colorSpace = THREE.SRGBColorSpace
   const studio = new THREE.Scene()
-  const box = (x, y, z, w, h, power) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(power, power, power), side: THREE.DoubleSide }))
+  // Mismo mapeo que Blender. La imagen es de 8 bits y perdió los picos de luz: `ganancia` los recupera.
+  const cielo = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
+    uniforms: { map: { value: map }, ganancia: { value: CONFIG.ganancia } }, side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D map; uniform float ganancia; varying vec3 d;
+      void main() { vec3 n = normalize(d); vec2 u = vec2(atan(n.z, n.x) / 6.2831853 + 0.5, asin(clamp(n.y, -1.0, 1.0)) / 3.14159265 + 0.5);
+        vec3 c = textureLod(map, u, 0.0).rgb; gl_FragColor = vec4(c * ganancia * (1.0 + 2.0 * dot(c, vec3(0.333))), 1.0); }`,
+  }))
+  const box = (x, y, z, w, h, p) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(p, p, p), side: THREE.DoubleSide }))
     m.position.set(x, y, z); m.lookAt(0, 0, 0); studio.add(m)
   }
-  box(-4, 3.2, 4, 3.2, 3.2, 7); box(4.8, 1, 2.6, 1.6, 4.5, 2.6); box(0.5, 4.5, -4, 5, 1.6, 6); box(0, -4, 1, 6, 6, 0.12); box(0.6, 0.8, 7, 6, 6, 1.5)
+  studio.add(cielo); box(-2.5, 2.2, 6, 5, 5, CONFIG.relleno); box(4, 0.5, 5, 2.5, 5, CONFIG.relleno * 0.5)
   const pmrem = new THREE.PMREMGenerator(renderer)
-  scene.environment = pmrem.fromScene(studio, 0.03).texture
-  scene.environmentIntensity = 1
-}
+  scene.environment = pmrem.fromScene(studio, 0.02).texture
+})
 
 function addLights(list) {
   for (const l of list) {
@@ -153,6 +161,7 @@ try {
     const material = drape(o.material, cloth)
     if (o.userData.rol === 'camiseta') vestir(material, capas, CATALOGO, renderer)
     else if (CONFIG.parche) material.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.parche), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 })
+    if (o.userData.rol !== 'camiseta') material.roughness = 0.8
     if (o.userData.rol !== 'camiseta') Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }) // apoyado encima, sin que la tela lo atraviese
     const m = new THREE.Mesh(o.geometry, material)
     m.frustumCulled = false; scene.add(m)
@@ -160,7 +169,7 @@ try {
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(cloth.pos, 3)); g.setIndex(new THREE.BufferAttribute(cloth.tris, 1))
   wire = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#fff', wireframe: true, transparent: true, opacity: 0.35, depthTest: false }))
   wire.frustumCulled = false; wire.visible = !!$('malla')?.checked; scene.add(wire)
-  await compuesta
+  await Promise.all([compuesta, estudio])
   resize(); if ($('estado').textContent.startsWith('Cargando')) say('')
   const clock = new THREE.Clock()
   renderer.setAnimationLoop(() => {

@@ -1,0 +1,29 @@
+"""Prepara una base exportada sobre la plantilla para usarla en la web.
+
+    python scripts/preparar.py "Base - 2.png" disenos/miami/base-2
+
+Genera <salida>.webp con los colores extendidos hacia los márgenes (así no aparece blanco en las costuras)
+y <salida>-impreso.png con lo que está en crema (logos), para darle acabado de vinilo.
+Cuando los sponsors vengan en PNG aparte, la segunda ya no hace falta.
+"""
+import sys
+import numpy as np
+from PIL import Image, ImageFilter
+
+src, out = sys.argv[1:3]
+im = np.asarray(Image.open(src).convert('RGBA')).astype(np.int16).copy(); H, W = im.shape[:2]
+rgb = im[..., :3]
+vacio = Image.fromarray((((im[..., 3] < 128) | (rgb.min(2) > 240)) * 255).astype(np.uint8))
+borde = np.asarray(vacio.filter(ImageFilter.MaxFilter(9))) > 0  # come el halo de compresión del borde
+lleno, n = ~borde, 0
+P = lambda a, d, e: np.roll(np.pad(a, [(1, 1), (1, 1)] + [(0, 0)] * (a.ndim - 2)), d, e)[1:-1, 1:-1]
+while not lleno.all() and n < 60:
+    n += 1
+    for eje, d in ((0, 1), (0, -1), (1, 1), (1, -1)):
+        r, m = P(rgb, d, eje), P(lleno, d, eje); g = m & ~lleno; rgb[g] = r[g]; lleno |= g
+Image.fromarray(rgb.astype(np.uint8)).save(out + '.webp', quality=95, method=6)
+
+crema = np.array([255, 243, 222]); d = np.linalg.norm(rgb - crema, axis=2); a = np.clip((95 - d) / 60, 0, 1)
+a[int(H * .955):] = 0; a[:int(H * .045), :int(W * .505)] = 0; a[borde] = 0  # sin puños ni cuello
+m = np.dstack([np.broadcast_to(crema, rgb.shape), a * 255]).astype(np.uint8); Image.fromarray(m, 'RGBA').save(out + '-impreso.png', optimize=True)
+print(W, 'x', H, 'impreso', round(a.mean() * 100, 2), '%')

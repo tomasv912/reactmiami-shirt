@@ -5,7 +5,7 @@ const FILAS = [
   { clave: 'base', titulo: 'Diseño', lista: C.bases, lado: null },
   { clave: 'sponsor', titulo: 'Sponsor', lista: C.sponsors, lado: 'frente' },
   { clave: 'dorsal', titulo: 'Dorsal', lista: C.dorsales, lado: 'espalda' },
-]
+].filter(f => f.lista?.length > 1) // con una sola opción no hay nada que elegir
 const CLAVE = 'camiseta-propuesta'
 const flecha = d => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d < 0 ? 'M12.5 4 6.5 10l6 6' : 'M7.5 4l6 6-6 6'}"/></svg>`
 
@@ -52,11 +52,12 @@ export function crearEditor(raiz, { alCambiar, mirar, precargar }) {
 
 // Traduce la elección a capas, de abajo hacia arriba
 export const armarCapas = (capas, e) => {
-  const de = (lista, id) => lista.find(o => o.id === id), b = de(C.bases, e.base), s = de(C.sponsors, e.sponsor), d = de(C.dorsales, e.dorsal)
+  const de = (lista, id) => lista.find(o => o.id === id), b = de(C.bases, e.base), s = de(C.sponsors ?? [], e.sponsor) ?? {}, d = de(C.dorsales ?? [], e.dorsal) ?? {}
   const tinta = { acabado: d.acabado ?? C.acabadoTexto, tinte: d.colorFijo ? undefined : b.tinta }
   return Promise.all([
     capas.imagen(b.imagen, { x: 2048, y: 2048, ancho: 4096 }, { acabado: 'sublimado' }),
-    ...C.fijos.map(f => capas.imagen(f.imagen, f, { acabado: f.acabado })),
+    b.impreso && capas.imagen(b.impreso, { x: 2048, y: 2048, ancho: 4096 }, { acabado: b.acabado ?? 'mate' }),
+    ...(C.fijos ?? []).map(f => capas.imagen(f.imagen, f, { acabado: f.acabado })),
     s.imagen && capas.imagen(s.imagen, s.posicion ?? C.sponsorPosicion, { acabado: s.acabado, tinte: s.colorFijo ? undefined : b.tinta }),
     d.imagen && capas.imagen(d.imagen, d.posicion, tinta),
     d.texto && capas.texto(d.texto, C.letras, C.nombre, tinta),
