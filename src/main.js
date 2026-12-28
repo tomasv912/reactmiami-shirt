@@ -7,7 +7,7 @@ import { Tela } from './tela.js'
 import { Capas, vestir } from './layers.js'
 import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
-import { crearEditor, armarCapas, inicial } from './editor.js'
+import { crearEditor, armarCapas, inicial, bordado } from './editor.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
@@ -65,7 +65,7 @@ function addLights(list) {
 }
 
 // ---------- Valores del panel ----------
-const fino = { uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() } }, deTela = []
+const fino = { uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
 function aplicar(grupo) {
   if (!grupo || grupo === 'luz') {
     areas.forEach(f => f()); ambienteViejo = true
@@ -157,8 +157,21 @@ canvas.addEventListener('wheel', e => {
 // ---------- Propuestas ----------
 const capas = new Capas(renderer)
 let estado = inicial()
-const componer = () => capas.componer(() => armarCapas(capas, estado), CATALOGO.acabados)
+const bordados = new Map(), cargarBordado = url => {
+  if (!bordados.has(url)) bordados.set(url, Promise.all(['bordado', 'relieve'].map(async n => {
+    const t = await new THREE.TextureLoader().loadAsync(`${url}-${n}.webp`)
+    return Object.assign(t, { flipY: false, anisotropy: 8, colorSpace: n === 'bordado' ? THREE.SRGBColorSpace : THREE.NoColorSpace })
+  })).catch(e => { bordados.delete(url); throw e }))
+  return bordados.get(url)
+}
+const componer = () => {
+  const b = bordado(estado), texturas = cargarBordado(b.url)
+  return capas.componer(async () => (await Promise.all([armarCapas(capas, estado), texturas]))[0], CATALOGO.acabados).then(async listo => {
+    if (listo) { [fino.uBordadoC.value, fino.uBordadoN.value] = await texturas; fino.uBordado.value.set(...b.caja) }
+    return listo
+  })
   .then(listo => { refrescar(); if (listo && tela) say('') }, err => { console.error(err); say(err.message) })
+}
 if (CONFIG.editor) editor = crearEditor($('editor'), {
   camera, canvas, brillo: fino, refrescar, alCambiar: () => componer(),
   precargar: urls => capas.precargar(urls),

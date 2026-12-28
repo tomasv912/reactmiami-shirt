@@ -4,7 +4,7 @@ export const CONFIG = {
   ajustes: true,                   // panel de valores; false = lo saca de la página
   editor: true,
   brillo: { cada: 5, dura: 1.6, fuerza: 1 }, // la luz que marca lo que se puede cambiar: segundos entre pasadas, cuánto tarda y qué tan fuerte es                    // flechas para personalizar
-  zoom: 1.5,                       // scroll: acerca hasta 150% y aleja en la misma proporción
+  zoom: 2.5,                       // scroll: acerca hasta 250% y aleja en la misma proporción
 
   // Valores de arranque. El botón "Copiar" del panel devuelve este mismo bloque.
   // null = usar lo que dice el .blend. `brisa`: recorrido máximo aproximado del ruedo, en cm; 0 = quieta

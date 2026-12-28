@@ -39,6 +39,7 @@ Todo lo que el cliente puede elegir está en `src/disenos.js`. Las posiciones y 
 - `plantilla/plantilla-uv.svg` y `.png`: plantilla para diseñar. Los bordes con la misma letra se cosen entre sí y las muescas (A1, A2, A3) marcan los puntos que coinciden. Dejá unos 24 px de sangrado fuera de cada pieza.
 - **Bases:** el frame "UV" de Figma exportado a 2x (4096 × 4096), sin logos. Pasala por `python scripts/preparar.py "Base.png" disenos/miami/nombre`: extiende los colores hacia las costuras y separa los logos en crema para darles acabado de vinilo.
 - **Componentes** (sponsors, escudos, mangas, React Miami, marca): PNG recortados con `scripts/componentes.py` a partir de los sets de Figma exportados a 2x. "React Miami" con sombra y las mangas con palmeras salen de su SVG.
+- **Bordado:** solo el escudo. `python scripts/bordado.py disenos/miami` (usa scipy) convierte cada `escudo-*.png` en hilos con relieve; hay que correrlo de nuevo si cambia un escudo.
 - **Lugares:** `versiones` dice dónde va cada sponsor y React Miami según haya dos al frente, uno arriba atrás o uno abajo atrás. Las medidas se copian tal cual del frame de 2048 (sección "Location" de Figma) con `caja(x, y, ancho, alto)`. Lo que no está en un lugar, no se ofrece ahí.
 - **Acabados:** sublimado, vinilo mate, vinilo brillante y metalizado.
 

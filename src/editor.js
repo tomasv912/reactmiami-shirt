@@ -45,6 +45,11 @@ export const armarCapas = (capas, e) => {
     ...impresos(e).map(i => (!i.oculto || e.insinuar) && capas.imagen(i.imagen, i.caja, { acabado: 'mate', tinte: i.tinte, opacidad: i.oculto ? 0.35 : 1 })),
   ])
 }
+// El escudo va bordado: su textura propia y dónde cae en la plantilla
+export const bordado = e => {
+  const i = impresos(e).find(x => x.clave === 'escudo'), { x, y, ancho, alto } = i.caja, k = C.bordado.margen / 2 / LADO, u = x / LADO, v = y / LADO
+  return { url: de(C.escudos, e.escudo).bordado, caja: [u - ancho * k, v - alto * k, u + ancho * k, v + alto * k] }
+}
 export const inicial = () => ({ ...C.inicial })
 
 // ---------- Botones ----------

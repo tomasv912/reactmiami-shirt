@@ -55,7 +55,8 @@ export const CATALOGO = {
     { id: 'horizontal', marca: caja(267.3, 442, 76.2, 40), escudo: caja(624.9, 423.5, 77, 77, 3) },
     { id: 'vertical', marca: caja(447.2, 402, 76.2, 40), escudo: caja(446.8, 485, 77, 77, 3) },
   ],
-  escudos: ['rosa', 'verde', 'negro-rosa', 'rosa-verde', 'negro', 'blanco'].map(id => ({ id, imagen: D + `escudo-${id}.png` })),
+  escudos: ['rosa', 'verde', 'negro-rosa', 'rosa-verde', 'negro', 'blanco'].map(id => ({ id, imagen: D + `escudo-${id}.png`, bordado: D + `escudo-${id}` })), // `bordado`: scripts/bordado.py
+  bordado: { margen: 1024 / 928 }, // el bordado trae aire alrededor para su sombra,
 
   mangas: [ // una caja por manga; `alto` = lo que ocupa el dibujo, para el cursor
     { id: 'patron', imagen: D + 'manga-patron.png', alto: 926, cajas: PATRON },

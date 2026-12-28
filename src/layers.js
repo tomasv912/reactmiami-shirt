@@ -102,7 +102,8 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x)${tipo === 'stiff' ? ' * 10.0' : ''};`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino;
-      uniform vec4 uCaja, uZona; // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
+      uniform vec4 uCaja, uZona, uBordado; uniform sampler2D uBordadoC, uBordadoN; // uBordado: lugar del escudo.
+      // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
       // Inclina la normal según una textura con coordenadas q (la v de la textura crece hacia arriba en q)
       vec3 inclinar(vec3 N, vec3 pos, vec2 q, vec2 n) {
         vec3 px = dFdx(pos), py = dFdy(pos), a = cross(py, N), b = cross(N, px); vec2 ux = dFdx(q), uy = dFdy(q);
@@ -115,17 +116,25 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
         ${tipo === 'tela' ? `vec3 impreso = gl_FrontFacing ? texture2D(uImpreso, vPlantilla).rgb : vec3(0.0);
         // La trama se apaga cuando cada punto ocupa menos de unos 3 píxeles: evita el moiré
         vec2 paso = fwidth(vPlantilla) * uTela.x * ${tela.celdas.toFixed(1)};
-        float trama = mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));` : `vec3 fino = texture2D(uMapa, vFino).rgb;`}
+        vec2 qb = (vPlantilla - uBordado.xy) / max(uBordado.zw - uBordado.xy, 1e-5), dbx = dFdx(qb), dby = dFdy(qb);
+        vec4 hilos = vec4(0.0); vec3 relieve = vec3(0.5, 0.5, 0.0);
+        if (gl_FrontFacing && all(greaterThan(qb, vec2(0.0))) && all(lessThan(qb, vec2(1.0)))) {
+          hilos = textureGrad(uBordadoC, qb, dbx, dby); relieve = textureGrad(uBordadoN, qb, dbx, dby).xyz;
+          diffuseColor.rgb = mix(diffuseColor.rgb, hilos.rgb, hilos.a);
+        }
+        float cosido = relieve.z;
+        float trama = (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));` : `vec3 fino = texture2D(uMapa, vFino).rgb;`}
         ${tipo === 'hilo' ? 'diffuseColor.rgb = max(diffuseColor.rgb - 0.18, 0.0); diffuseColor.a = fino.b; if (fino.b < 0.01) discard;' : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + {
-        tela: 'roughnessFactor = clamp(roughnessFactor * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0)), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g;',
+        tela: 'roughnessFactor = clamp(roughnessFactor * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0)), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g; roughnessFactor = mix(roughnessFactor, 0.5, cosido);',
         stiff: 'roughnessFactor = fino.b;', hilo: 'roughnessFactor = uFino.y;' }[tipo])
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (tipo === 'tela' ? `if (gl_FrontFacing) {
           vec2 n = (texture2D(uTejidoN, vPlantilla * uTela.x).xy * 2.0 - 1.0) * uTela.y * trama;
           n += (texture2D(uArrugas, vPlantilla * uArr.x).xy * 2.0 - 1.0) * (uArr.y + uArr.z * clamp(vPliegue, 0.0, 1.0));
           const float e = 1.25 / 2048.0; // borde del impreso: pendiente de su cobertura
           n -= vec2(texture2D(uImpreso, vPlantilla + vec2(e, 0.0)).r - texture2D(uImpreso, vPlantilla - vec2(e, 0.0)).r,
-                    texture2D(uImpreso, vPlantilla - vec2(0.0, e)).r - texture2D(uImpreso, vPlantilla + vec2(0.0, e)).r) * 0.45 * uTela.w;
+                    texture2D(uImpreso, vPlantilla - vec2(0.0, e)).r - texture2D(uImpreso, vPlantilla + vec2(0.0, e)).r) * 0.45 * uTela.w * (1.0 - hilos.a);
+          n = mix(n, (relieve.xy * 2.0 - 1.0) * 1.7, cosido);
           normal = inclinar(normal, -vViewPosition, vec2(vPlantilla.x, -vPlantilla.y), n);
         }` : `if (gl_FrontFacing) normal = inclinar(normal, -vViewPosition, vFino, (fino.xy * 2.0 - 1.0)${tipo === 'stiff' ? ' * uFino.x' : ''});`))
     // Una luz blanca que cruza lo seleccionable, y la zona que está bajo el cursor encendida
