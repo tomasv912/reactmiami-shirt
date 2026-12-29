@@ -17,8 +17,13 @@ const GRUPOS = {
 const CLAVE = 'camiseta-valores', copia = o => JSON.parse(JSON.stringify(o))
 
 // `valores` se modifica en el lugar. `base` son los de arranque, para restablecer.
-export function crearAjustes(raiz, valores, alCambiar) {
-  const base = copia(valores), pintar = []
+// `materiales`: los de las otras telas. Cada tela recuerda lo que se le tocó mientras la página esté abierta.
+export function crearAjustes(raiz, valores, alCambiar, materiales) {
+  const base = copia(valores), pintar = []; let porTela = {}
+  const cambiarTela = v => {
+    const m = valores.material; porTela[m.tela] = copia(m)
+    Object.assign(m, porTela[v] ?? (v === base.material.tela ? base.material : materiales[v]), { tela: v }); pintar.forEach(f => f())
+  }
   const guardar = () => { // solo lo que cambió, así un cambio en config.js se sigue viendo
     const d = {}; for (const g in base) for (const k in base[g]) if (valores[g][k] !== base[g][k]) (d[g] ??= {})[k] = valores[g][k]
     try { localStorage.setItem(CLAVE, JSON.stringify(d)) } catch {}
@@ -31,7 +36,7 @@ export function crearAjustes(raiz, valores, alCambiar) {
       if (base[g][k] === undefined) continue
       const f = document.createElement('div'), id = `${g}-${k}`; f.className = 'valor'
       const l = document.createElement('label'); l.htmlFor = id; l.textContent = nombre; f.append(l)
-      const poner = v => { valores[g][k] = v; guardar(); mostrar(); alCambiar(g, k) }; let mostrar
+      const poner = v => { if (k === 'tela') cambiarTela(v); valores[g][k] = v; guardar(); mostrar(); alCambiar(g, k) }; let mostrar
       if (typeof min === 'object') {
         const c = document.createElement('select'); c.id = id
         for (const [v, t] of Object.entries(min)) c.append(new Option(t, v))
@@ -57,7 +62,7 @@ export function crearAjustes(raiz, valores, alCambiar) {
     try { await navigator.clipboard.writeText(JSON.stringify(valores, null, 2)); b.textContent = 'Copiado' } catch { b.textContent = 'No se pudo copiar' }
     setTimeout(() => { b.textContent = 'Copiar' }, 1500)
   })
-  boton('Restablecer', () => { for (const g in base) Object.assign(valores[g], base[g]); guardar(); pintar.forEach(f => f()); for (const g in base) alCambiar(g) })
+  boton('Restablecer', () => { for (const g in base) Object.assign(valores[g], base[g]); porTela = {}; guardar(); pintar.forEach(f => f()); for (const g in base) alCambiar(g) })
   const medidor = document.createElement('p'); medidor.className = 'medidor'; panel.append(pie, medidor)
   pintar.forEach(f => f())
   return { medir: t => { if (raiz.open) medidor.textContent = t }, get abierto() { return raiz.open } }

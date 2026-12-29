@@ -229,8 +229,8 @@ try {
   box.getSize(half).multiplyScalar(0.5)
   scene.children.forEach(o => { if (o.isLight || o.type === 'Object3D') o.position.sub(c) })
   for (const o of [proxy, ...mallas.map(m => m.o)]) o.geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld))
-  V.luz.hdri ??= datos.hdri ?? 1; V.material.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
-  const ajustes = CONFIG.ajustes ? crearAjustes($('ajustes'), V, aplicar) : ($('ajustes').remove(), null)
+  V.luz.hdri ??= datos.hdri ?? 1; for (const m of [V.material, ...Object.values(CONFIG.materiales)]) m.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
+  const ajustes = CONFIG.ajustes ? crearAjustes($('ajustes'), V, aplicar, CONFIG.materiales) : ($('ajustes').remove(), null)
   tela = await Tela.crear(proxy.geometry, mallas.map(m => m.o.geometry), V.tela)
   for (const { o, rol, material: nombre } of mallas) {
     const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), tela)

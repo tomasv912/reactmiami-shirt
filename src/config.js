@@ -11,8 +11,12 @@ export const CONFIG = {
   // null = usar lo que dice el .blend. `brisa`: recorrido máximo aproximado del ruedo, en cm; 0 = quieta
   valores: {
     tela: { brisa: 2.2, balanceo: 0.5, amortiguacion: 4.75, aire: 9.4, friccion: 0.78, doblado: 9450, memoria: 110, cuello: 0.5, agarre: 2, recorrido: 31 },
-    material: { tela: 'raso', rugosidad: null, trama: 0.5, rayas: 1, arrugas: 0.28, cuello: 1, vinilo: 0.35, hilo: 0.3, interior: 0.5 },
-    luz: { hdri: null, giro: 0, area1: null, area2: null, relleno: 3.6, exposicion: 0, tono: 'neutro' },
+    material: { tela: 'malla', rugosidad: 0.39, trama: 2, rayas: 2, arrugas: 0, cuello: 1, vinilo: 0.94, hilo: 1, interior: 0.6 },
+    luz: { hdri: 0.5, giro: 0, area1: 25, area2: 50, relleno: 3.6, exposicion: 0, tono: 'neutro' },
     camara: { lente: 56 },
+  },
+  // Material de las otras telas: se aplica al elegirlas en el panel
+  materiales: {
+    raso: { rugosidad: null, trama: 0.5, rayas: 1, arrugas: 0.28, cuello: 1, vinilo: 0.35, hilo: 0.3, interior: 0.5 },
   },
 }
