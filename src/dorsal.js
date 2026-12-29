@@ -29,10 +29,11 @@ function renglon(glifos, { pie, borde, ancho, escala = 1, separacion = 0, centro
   pasar(g => { x.fillStyle = D.tinta; x.fill(trazo(g.d)); if (g.s) { x.fillStyle = simbolo; x.fill(trazo(g.s)) } })
 }
 export function letrero(e, base) {
-  const { estilo: i, separacion, sube } = C.dorsales.find(o => o.id === e.dorsal), estilo = DORSALES[i]
+  const { estilo: i, separacion = 0, sube = 0, numero } = C.dorsales.find(o => o.id === e.dorsal), estilo = DORSALES[i]
+  const N = { ...D.numero, ...numero }
   x.setTransform(2, 0, 0, 2, 0, 0); x.clearRect(0, 0, MITAD * 2, ALTO)
   renglon([...e.nombre.toLowerCase().normalize('NFC')].map(c => letra(estilo, c)).filter(Boolean), { ...D.nombre, separacion, pie: D.nombre.pie - sube }, base.dorsal)
-  renglon([...e.numero].map(c => { const g = estilo.numeros[c]; return { ...g, liso: !g.s } }), { ...D.numero, escala: D.numero.alto / estilo.numero, centro: estilo.numero / 2 }, base.dorsal) // los de la versión 3 van sin borde y calados
+  renglon([...e.numero].map(c => { const g = estilo.numeros[c]; return { ...g, liso: !g.s } }), { ...N, escala: N.alto / estilo.numero, centro: estilo.numero / 2 }, base.dorsal) // los de la versión 3 van sin borde y calados
   mapa.needsUpdate = true
   return { map: mapa, x: D.x * 2, y: (Y0 + ALTO / 2) * 2, w: MITAD * 4, h: ALTO * 2, acabado: 'mate' }
 }
