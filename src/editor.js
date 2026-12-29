@@ -155,7 +155,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
         cuerpo.set(k, f = { fila, antes, texto, despues })
       }
       if (panel.children[i + 1] !== f.fila) panel.insertBefore(f.fila, panel.children[i + 1] ?? null)
-      const n = Math.max(0, opciones.findIndex(o => o[0] === actual)), pasar = d => () => { elegir(opciones[(n + d + opciones.length) % opciones.length][0]); cambiar() }
+      const n = Math.max(0, opciones.findIndex(o => o[0] === actual)), pasar = d => () => { elegir(opciones[(n + d + opciones.length) % opciones.length][0]); fijar(); cambiar() }
       f.texto.textContent = opciones[n][1]; f.antes.onclick = pasar(-1); f.despues.onclick = pasar(1)
       f.antes.disabled = f.despues.disabled = opciones.length < 2
     })
@@ -168,6 +168,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   function abrir(c, teclado) {
     clearTimeout(espera); clearTimeout(salida); salida = 0; if (abierto === c) return
     if (abierto) marcar(abierto, false)
+    fijo = false
     abierto = c; cuerpo.forEach(f => f.fila.remove()); cuerpo.clear(); llenar(); marcar(c, true)
     panel.hidden = true; panel.offsetWidth; panel.hidden = false; acomodar(c) // así entra de nuevo, fila por fila
    ; insinuar(); refrescar()
@@ -176,19 +177,21 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   function cerrar(foco) { // sin tocar `espera`: puede estar por abrirse otro
     clearTimeout(salida); salida = 0
     if (!abierto) return
-    const c = abierto; marcar(c, false); abierto = null; panel.hidden = true; insinuar(); refrescar(); if (foco) c.boton.focus()
+    const c = abierto; marcar(c, false); abierto = null; fijo = false; panel.hidden = true; insinuar(); refrescar(); if (foco) c.boton.focus()
   }
   const marcar = (c, si) => { c.boton.classList.toggle('abierto', si); c.boton.setAttribute('aria-expanded', si) }
   // Con mouse el panel sigue abierto sobre el círculo, sobre el panel y en el camino de uno a otro
-  let espera = 0, salida = 0, lejos = Infinity
+  // Un clic en el círculo, o cambiar algo, lo deja fijo: se puede rotar y mirar hasta cerrarlo
+  let fijo = false, espera = 0, salida = 0, lejos = Infinity
+  const fijar = () => { fijo = true; clearTimeout(espera); clearTimeout(salida); salida = 0 }
   const irse = ms => { salida ||= setTimeout(() => { salida = 0; if (!panel.querySelector(':focus-visible')) cerrar() }, ms) }
   addEventListener('pointermove', e => {
-    if (!abierto || e.pointerType !== 'mouse') return
+    if (!abierto || fijo || e.pointerType !== 'mouse') return
     const q = panel.getBoundingClientRect(), dx = Math.max(q.left - e.clientX, 0, e.clientX - q.right), dy = Math.max(q.top - e.clientY, 0, e.clientY - q.bottom), d = Math.hypot(dx, dy), c = abierto.r
     const acerca = d < lejos - 0.5; lejos = d
     if (d < 16 || c && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 26 || acerca && !e.buttons) { clearTimeout(salida); salida = 0; if (d >= 16 && !(c && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 26)) irse(350) } else irse(200)
   })
-  document.documentElement.addEventListener('pointerleave', e => { if (abierto && e.pointerType === 'mouse') irse(200) })
+  document.documentElement.addEventListener('pointerleave', e => { if (abierto && !fijo && e.pointerType === 'mouse') irse(200) })
   // Al costado de lo que se cambia, sin taparlo; después queda quieto
   function acomodar(c) {
     const [w, h] = tamano, a = panel.offsetWidth, l = panel.offsetHeight, r = c.r ?? { x: w / 2, y: h / 2, x0: w / 2, x1: w / 2 }
@@ -213,8 +216,8 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
       if (!c) {
         const boton = nodo('button', 'circulo'); c = { clave, parte, boton, normal: new THREE.Vector3(), op: 0 }; circulos.set(id, c)
         boton.dataset.clave = clave; boton.setAttribute('aria-haspopup', 'dialog'); boton.setAttribute('aria-expanded', false)
-        boton.onclick = e => { if (abierto === c && e.pointerType !== 'mouse') cerrar(e.detail === 0); else abrir(c, e.detail === 0) }
-        boton.onpointerenter = e => { if (e.pointerType === 'mouse') { encima = c; insinuar(); clearTimeout(espera); espera = setTimeout(() => { if (encima === c) abrir(c) }, abierto ? 140 : 40) } }
+        boton.onclick = e => { if (abierto === c && fijo) cerrar(e.detail === 0); else { abrir(c, e.detail === 0); fijar() } }
+        boton.onpointerenter = e => { if (e.pointerType === 'mouse') { encima = c; insinuar(); clearTimeout(espera); if (!fijo) espera = setTimeout(() => { if (encima === c && !fijo) abrir(c) }, abierto ? 140 : 40) } }
         boton.onpointerleave = () => { if (encima === c) { encima = null; insinuar() } }
         // Con teclado la camiseta gira para mostrarlo
         boton.onfocus = () => { if (boton.matches(':focus-visible') && !(c.op > 0.6)) mirar(clave === 'base' && parte || LADO_DE[clave] === 'espalda' ? 'espalda' : clave === 'mangas' ? (parte ? 'manga' : 'otra') : 'frente') }
