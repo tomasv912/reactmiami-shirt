@@ -13,7 +13,7 @@ const PATRON = [caja(326, 1328, 128.5, 647), caja(988, 1328, 128.5, 647)], LOGO 
 const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PALMERAS = [caja(271.2, 1331.1, 219, 454.1), caja(932.6, 1299.4, 219, 454.2)]
 // React Miami como principal: siempre al medio, adelante
 const REACT = { 'react-1': caja(234.4, 582.5, 485, 236.1), 'react-2': caja(196.9, 603.2, 563.7, 173.1), 'react-3': caja(243.2, 585.1, 474.6, 209.4) }
-const ATRAS_ARRIBA = { databricks: caja(1197.9, 289, 360, 57), 'databricks-texto': caja(1197.9, 283, 360, 70), neon: caja(1254.9, 291, 246, 69) }
+const ATRAS_ARRIBA = { databricks: caja(1197.9, 227, 360, 57), 'databricks-texto': caja(1197.9, 221, 360, 70), neon: caja(1254.9, 229, 246, 69) }
 const ATRAS_ABAJO = { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto': caja(1197.9, 985, 360, 70), neon: caja(1254.9, 993, 246, 69) }
 
 export const CATALOGO = {
@@ -73,9 +73,9 @@ export const CATALOGO = {
     ...[['logo', 'Cream', 432, 267, LOGO], ['color', 'Color Illustration', 432, 267, LOGO], ['palmeras', 'Cream Illustration', 348, 267, PALMERAS], ['logo', 'Black', 432, 267, LOGO]].map(m => ['VI - React Miami', ...m]),
   ].map(([diseno, imagen, tipo, ancho, alto, cajas]) => ({ id: imagen + (tipo === 'Black' ? '-negro' : ''), diseno, tipo, imagen: D + `manga-${imagen}.png`, tinte: tipo === 'Black' ? '#000000' : undefined, ancho, alto, cajas })),
 
-  // Nombre y número, en el medio de la espalda. `pie`: línea de apoyo. Escala 1 = tamaño de Figma. Los trazos están en src/dorsales.js.
-  dorsales: ['1', '2', '3'].map((id, i) => ({ id, nombre: 'Version ' + id, estilo: i })),
-  dorsal: { x: 1371.5, tinta: '#fff5dc', nombre: { pie: 552, borde: 2, ancho: 520, largo: 20 }, numero: { pie: 850, borde: 4, largo: 2 } },
+  // Nombre y número, en el medio de la espalda. `pie`: línea de apoyo. `alto`: el del 1. Lo que pasa de `ancho` se achica. `sube`: para que la g y la p de las minúsculas no toquen el número. Medidas del frame "UV + Frente y Arriba". Los trazos están en src/dorsales.js.
+  dorsales: ['1', '2', '3'].map((id, i) => ({ id, nombre: 'Version ' + id, estilo: i, separacion: [0, 0, 10][i], sube: [0, 14, 0][i] })),
+  dorsal: { x: 1378, tinta: '#fff5dc', nombre: { pie: 420.3, borde: 2, ancho: 520, largo: 20 }, numero: { pie: 803.4, alto: 354.4, borde: 4, ancho: 540, largo: 2 } },
 
   // roughness y metalness de cada acabado. `sublimado` solo tiñe: conserva el material de la tela.
   acabados: {

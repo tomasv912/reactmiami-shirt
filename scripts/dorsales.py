@@ -63,7 +63,7 @@ for svg, (nx, na, lx, la) in zip(svgs, CAJAS):
             s = next(s for s in simbolos if x0 - 8 < sum(caja(s)[::2]) / 2 < x1 + 8 and y0 < sum(caja(s)[1::2]) / 2 < y1)
             numeros[i] = {'a': na[i], 'd': mover(d, 40 + nx[i], pie), 's': mover(s, 40 + nx[i], pie)}
     else:
-        b = caja(formas['b']); aire = 4 * (40 - (b[2] - b[0])) # el espacio de la tipografía de las letras, a su escala
+        aire = 30.5 # separación entre cifras en "UV + Frente y Arriba", a la escala de esta sección
         orden = sorted(formas['Subtract'], key=lambda d: (caja(d)[1] > 200, caja(d)[0]))
         for i, d in enumerate(orden):
             x0, _, x1, y1 = caja(d); numeros[i] = {'a': round(x1 - x0 + aire, 1), 'd': mover(d, x0 - aire / 2, y1)}

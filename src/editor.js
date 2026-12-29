@@ -122,7 +122,7 @@ function filas(e, k) {
 }
 const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)', base: 'Base' })[k]
 // Lo que ocupan el nombre y el número, para encontrarlos con el cursor
-const RENGLONES = Object.fromEntries([['nombre', 440, 70], ['numero', 380, 266]].map(([k, w, h]) => [k, { x: C.dorsal.x * 2, y: (C.dorsal[k].pie - h / 2) * 2, ancho: w * 2, alto: h * 2 }]))
+const RENGLONES = Object.fromEntries([['nombre', 500, 64], ['numero', 460, C.dorsal.numero.alto]].map(([k, w, h]) => [k, { x: C.dorsal.x * 2, y: (C.dorsal[k].pie - h / 2) * 2, ancho: w * 2, alto: h * 2 }]))
 // Dónde va cada círculo. Lo que se elige junto lleva uno solo.
 function lugares(e) {
   const i = impresos(e), caja = k => i.filter(x => x.clave === k).map(x => x.zona ?? x.caja), dos = e.version === 'frente'
