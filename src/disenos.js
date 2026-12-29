@@ -18,10 +18,10 @@ const ATRAS_ABAJO = { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto'
 
 export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
-  // Las dos se generan con scripts/preparar.py. `tinta`: color para sponsors en blanco y dorsales.
+  // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base.
   bases: [
-    { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', tinta: '#fff3de' },
-    { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', tinta: '#fff5dc' },
+    { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' } },
+    { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' } },
   ],
 
   // Medidas de la sección "Location" de Figma: caja(x, y, ancho, alto) tal como figura en el frame de 2048.
@@ -73,6 +73,10 @@ export const CATALOGO = {
     ...[['logo', 'Cream', 432, 267, LOGO], ['color', 'Color Illustration', 432, 267, LOGO], ['palmeras', 'Cream Illustration', 348, 267, PALMERAS], ['logo', 'Black', 432, 267, LOGO]].map(m => ['VI - React Miami', ...m]),
   ].map(([diseno, imagen, tipo, ancho, alto, cajas]) => ({ id: imagen + (tipo === 'Black' ? '-negro' : ''), diseno, tipo, imagen: D + `manga-${imagen}.png`, tinte: tipo === 'Black' ? '#000000' : undefined, ancho, alto, cajas })),
 
+  // Nombre y número, en el medio de la espalda. `pie`: línea de apoyo. Escala 1 = tamaño de Figma. Los trazos están en src/dorsales.js.
+  dorsales: ['1', '2', '3'].map((id, i) => ({ id, nombre: 'Version ' + id, estilo: i })),
+  dorsal: { x: 1371.5, tinta: '#fff5dc', nombre: { pie: 552, borde: 2, ancho: 520, largo: 20 }, numero: { pie: 850, borde: 4, largo: 2 } },
+
   // roughness y metalness de cada acabado. `sublimado` solo tiñe: conserva el material de la tela.
   acabados: {
     sublimado: { tinte: true },
@@ -89,8 +93,8 @@ export const CATALOGO = {
   // Arrugas finas: `reposo` siempre visibles; las del movimiento se regulan en el panel
   arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 },
 
-  // Círculo de la base: en la panza y en la espalda, donde nunca hay un impreso
-  lugaresBase: [caja(80, 1030, 800, 60), caja(1021, 620, 700, 60)],
+  // Círculo de la base: en la panza y abajo en la espalda, donde nunca hay un impreso
+  lugaresBase: [caja(80, 1030, 800, 60), caja(1021, 1205, 700, 60)],
 
-  inicial: { base: 'base-1', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true },
+  inicial: { base: 'base-1', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true, dorsal: '1', nombre: 'React Miami', numero: '06' },
 }

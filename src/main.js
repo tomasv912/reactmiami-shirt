@@ -143,7 +143,7 @@ canvas.addEventListener('pointermove', e => {
   if (!mode && e.shiftKey) { tela.touch(null); over = false; canvas.style.cursor = 'move'; return }
   const hit = aim(e)
   if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) tela.moveDrag(tmp); return }
-  canvas.style.cursor = hit ? 'grab' : 'ew-resize'
+  canvas.style.cursor = !hit ? 'ew-resize' : editor?.texto(e.clientX, e.clientY) ? 'text' : 'grab'
   if (e.pointerType !== 'mouse') return
   if (hit) {
     const dt = Math.max((e.timeStamp - time) / 1000, 0.008)
@@ -157,6 +157,7 @@ const release = e => {
   if (mode === 'rotar' && recorrido < 4 && e.type === 'pointerup') editor?.cerrar() // un clic en el fondo cierra el panel
   tela.endDrag(); spin.active = false; mode = null; over = false
 }
+canvas.addEventListener('dblclick', e => { if (tela && !e.shiftKey && aim(e)) editor?.escribir(e.clientX, e.clientY) })
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release)
 canvas.addEventListener('pointerleave', e => { if (!mode) { tela?.touch(null); over = false } })
 for (const t of ['keydown', 'keyup']) addEventListener(t, e => { if (e.key === 'Shift' && !mode) canvas.style.cursor = t === 'keydown' ? 'move' : '' })

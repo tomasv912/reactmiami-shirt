@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CATALOGO as C } from './disenos.js'
 import { LADO } from './layers.js'
+import { letrero, limpiar } from './dorsal.js'
 
 // Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
 const CLAVE = 'camiseta-propuesta-2'
@@ -19,7 +20,8 @@ function normalizar(e) {
 function leer() {
   try { // lo guardado puede ser de un catálogo viejo
     const g = { ...C.inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }
-    const vale = C.versiones[g.version] && [['base', C.bases], ['sponsor', SPONSORS], ['sponsor2', C.sponsors], ['sponsor3', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami]].every(([k, l]) => de(l, g[k]))
+    const vale = C.versiones[g.version] && [['base', C.bases], ['sponsor', SPONSORS], ['sponsor2', C.sponsors], ['sponsor3', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami], ['dorsal', C.dorsales]].every(([k, l]) => de(l, g[k]))
+    g.nombre = limpiar.nombre(g.nombre); g.numero = limpiar.numero(g.numero)
     // Databricks y Neon, siempre los dos
     const [x, y, z] = TRES.map(l => vale && marca(g[l]))
     if (vale && (g.version === 'react' ? x === 'react' && y !== z : x !== 'react' && x !== y)) return normalizar(g)
@@ -46,6 +48,7 @@ export const armarCapas = (capas, e) => {
     capas.imagen(b.imagen, entera, { acabado: 'sublimado' }),
     b.impreso && capas.imagen(b.impreso, entera, { acabado: b.acabado ?? 'mate' }),
     ...impresos(e).map(i => (!i.oculto || e.insinuar) && capas.imagen(i.imagen, i.caja, { acabado: 'mate', tinte: i.tinte, opacidad: i.oculto ? 0.35 : 1 })),
+    letrero(e, b),
   ])
 }
 // El escudo va bordado: su textura propia y dónde cae en la plantilla
@@ -112,9 +115,14 @@ function filas(e, k) {
       ['Type', C.mangas.filter(o => o.diseno === m.diseno).map(o => [o.id, o.tipo]), m.id, id => { e.mangas = id }],
     ]
   }
+  if (k === 'dorsal') return [ // sin opciones: se escribe
+    ['Name', null, e.nombre, t => { e.nombre = limpiar.nombre(t) }], ['Number', null, e.numero, t => { e.numero = limpiar.numero(t) }], lista('Version', C.dorsales, 'dorsal'),
+  ]
   return [lista('Design', C.bases, 'base')]
 }
-const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', base: 'Base' })[k]
+const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)', base: 'Base' })[k]
+// Lo que ocupan el nombre y el número, para encontrarlos con el cursor
+const RENGLONES = Object.fromEntries([['nombre', 440, 70], ['numero', 380, 266]].map(([k, w, h]) => [k, { x: C.dorsal.x * 2, y: (C.dorsal[k].pie - h / 2) * 2, ancho: w * 2, alto: h * 2 }]))
 // Dónde va cada círculo. Lo que se elige junto lleva uno solo.
 function lugares(e) {
   const i = impresos(e), caja = k => i.filter(x => x.clave === k).map(x => x.zona ?? x.caja), dos = e.version === 'frente'
@@ -122,14 +130,14 @@ function lugares(e) {
   return Object.entries({
     base: C.lugaresBase, mangas: caja('mangas'), pecho: e.pecho === 'vertical' ? [unir(pecho)] : pecho,
     sponsor: dos ? [unir([...caja('sponsor'), ...caja('sponsor2')])] : caja('sponsor'),
-    sponsor2: dos ? [] : caja('sponsor2'), sponsor3: caja('sponsor3'), miami: caja('miami'),
+    sponsor2: dos ? [] : caja('sponsor2'), sponsor3: caja('sponsor3'), miami: caja('miami'), dorsal: [unir(Object.values(RENGLONES))],
   }).flatMap(([clave, l]) => l.map((caja, parte) => ({ clave, parte, caja })))
 }
 
 // ---------- Círculos y panel ----------
 const nodo = (tipo, clase, padre) => { const n = document.createElement(tipo); n.className = clase; if (tipo === 'button') n.type = 'button'; padre?.append(n); return n }
 const FLECHA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.4 3.2 4.6 6l2.8 2.8"/></svg>', CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4m0-6.4L2.8 9.2"/></svg>'
-const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda' }
+const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda', dorsal: 'espalda' }
 
 export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, precargar, refrescar }) {
   const estado = leer(), circulos = new Map()
@@ -150,11 +158,23 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
       let f = cuerpo.get(k)
       if (!f) { // las filas se reusan: la flecha bajo el cursor no se mueve ni pierde el foco
         const fila = nodo('div', 'fila'); fila.style.setProperty('--i', i + 1); nodo('span', '', fila).textContent = k
-        const caja = nodo('div', 'valor-opcion', fila), antes = nodo('button', '', caja), texto = nodo('span', '', caja), despues = nodo('button', 'despues', caja)
+        const caja = nodo('div', 'valor-opcion', fila)
+        if (!opciones) {
+          const campo = nodo('input', '', caja); campo.type = 'text'; campo.autocomplete = 'off'; campo.spellcheck = false; campo.setAttribute('aria-label', k)
+          if (k === 'Number') campo.inputMode = 'numeric'
+          campo.onkeydown = e => { if (e.key === 'Enter') campo.blur() }
+          cuerpo.set(k, f = { fila, campo })
+        } else {
+        const antes = nodo('button', '', caja), texto = nodo('span', '', caja), despues = nodo('button', 'despues', caja)
         antes.innerHTML = despues.innerHTML = FLECHA; antes.setAttribute('aria-label', `${k}: previous`); despues.setAttribute('aria-label', `${k}: next`); texto.setAttribute('aria-live', 'polite')
         cuerpo.set(k, f = { fila, antes, texto, despues })
+        }
       }
       if (panel.children[i + 1] !== f.fila) panel.insertBefore(f.fila, panel.children[i + 1] ?? null)
+      if (f.campo) {
+        if (f.campo.value !== actual) f.campo.value = actual
+        f.campo.oninput = e => { if (e.isComposing) return; elegir(f.campo.value); fijar(); cambiar() }; f.campo.oncompositionend = f.campo.oninput; return
+      }
       const n = Math.max(0, opciones.findIndex(o => o[0] === actual)), pasar = d => () => { elegir(opciones[(n + d + opciones.length) % opciones.length][0]); fijar(); cambiar() }
       f.texto.textContent = opciones[n][1]; f.antes.onclick = pasar(-1); f.despues.onclick = pasar(1)
       f.antes.disabled = f.despues.disabled = opciones.length < 2
@@ -172,7 +192,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     abierto = c; cuerpo.forEach(f => f.fila.remove()); cuerpo.clear(); llenar(); marcar(c, true)
     panel.hidden = true; panel.offsetWidth; panel.hidden = false; acomodar(c) // así entra de nuevo, fila por fila
    ; insinuar(); refrescar()
-    if (teclado) panel.querySelector('button:not(.cruz):enabled')?.focus()
+    if (teclado) panel.querySelector('input, button:not(.cruz):enabled')?.focus()
   }
   function cerrar(foco) { // sin tocar `espera`: puede estar por abrirse otro
     clearTimeout(salida); salida = 0
@@ -237,6 +257,23 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     }
   }
 
+  // Qué renglón del dorsal hay en ese punto de la pantalla
+  let renglones = null
+  function texto(x, y) {
+    if (!puntos || !(circulos.get('dorsal0')?.op > 0.3)) return null
+    renglones ??= Object.entries(RENGLONES).map(([k, c]) => [k, [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([i, j]) => atar(c.x + i * c.ancho / 2, c.y + j * c.alto / 2))])
+    const [w, h] = tamano
+    return renglones.find(([, l]) => {
+      const [x0, x1, y0, y1] = l.map((m, i) => { en(m, p).project(camera); return i < 2 ? (p.x + 1) / 2 * w : (1 - p.y) / 2 * h })
+      return x > Math.min(x0, x1) && x < Math.max(x0, x1) && y > Math.min(y0, y1) && y < Math.max(y0, y1)
+    })?.[0] ?? null
+  }
+  // Doble clic en el nombre o en el número: a escribir
+  function escribir(x, y) {
+    const k = texto(x, y); if (!k) return
+    abrir(circulos.get('dorsal0')); fijar(); const { campo } = cuerpo.get(k === 'nombre' ? 'Name' : 'Number'); campo.focus(); campo.select()
+  }
+
   const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), centro = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), ojo = new THREE.Vector3()
   const en = (nodo, q) => { q.set(0, 0, 0); for (const [i, w] of nodo) { q.x += tela.pos[i] * w; q.y += tela.pos[i + 1] * w; q.z += tela.pos[i + 2] * w } return q }
   // Apoyado en la tela: el círculo se achata según hacia dónde mira ese pedazo de camiseta
@@ -271,7 +308,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   ubicar()
 
   return {
-    estado, cuadro, cerrar: () => cerrar(false), get activa() { return (abierto ?? encima)?.clave }, circulo: (k, i = 0) => { const c = circulos.get(k + i); return c && !c.boton.hidden && { ...c.r, op: c.op } },
+    estado, cuadro, texto, escribir, cerrar: () => cerrar(false), get activa() { return (abierto ?? encima)?.clave }, circulo: (k, i = 0) => { const c = circulos.get(k + i); return c && !c.boton.hidden && { ...c.r, op: c.op } },
     medir(w, h) { tamano = [w, h]; alto = h / 1.3; if (abierto) acomodar(abierto) },
     conectar(t, geometria) {
       tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()
