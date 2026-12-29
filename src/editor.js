@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CATALOGO as C } from './disenos.js'
 import { LADO } from './layers.js'
 
-// Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: al tocarlo se abre su panel.
+// Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
 const CLAVE = 'camiseta-propuesta-2'
 const de = (lista, id) => lista.find(o => o.id === id)
 const SPONSORS = [...C.sponsors, ...C.principales], marca = id => de(SPONSORS, id).marca
@@ -149,7 +149,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     l.forEach(([k, opciones, actual, elegir], i) => {
       let f = cuerpo.get(k)
       if (!f) { // las filas se reusan: la flecha bajo el cursor no se mueve ni pierde el foco
-        const fila = nodo('div', 'fila'); nodo('span', '', fila).textContent = k
+        const fila = nodo('div', 'fila'); fila.style.setProperty('--i', i + 1); nodo('span', '', fila).textContent = k
         const caja = nodo('div', 'valor-opcion', fila), antes = nodo('button', '', caja), texto = nodo('span', '', caja), despues = nodo('button', 'despues', caja)
         antes.innerHTML = despues.innerHTML = FLECHA; antes.setAttribute('aria-label', `${k}: previous`); despues.setAttribute('aria-label', `${k}: next`); texto.setAttribute('aria-live', 'polite')
         cuerpo.set(k, f = { fila, antes, texto, despues })
@@ -166,17 +166,29 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     ubicar(); if (abierto) llenar(); alCambiar()
   }
   function abrir(c, teclado) {
-    if (abierto === c) return cerrar(teclado)
+    clearTimeout(espera); clearTimeout(salida); salida = 0; if (abierto === c) return
     if (abierto) marcar(abierto, false)
     abierto = c; cuerpo.forEach(f => f.fila.remove()); cuerpo.clear(); llenar(); marcar(c, true)
-    panel.hidden = false; acomodar(c); insinuar(); refrescar()
+    panel.hidden = true; panel.offsetWidth; panel.hidden = false; acomodar(c) // así entra de nuevo, fila por fila
+   ; insinuar(); refrescar()
     if (teclado) panel.querySelector('button:not(.cruz):enabled')?.focus()
   }
-  function cerrar(foco) {
+  function cerrar(foco) { // sin tocar `espera`: puede estar por abrirse otro
+    clearTimeout(salida); salida = 0
     if (!abierto) return
     const c = abierto; marcar(c, false); abierto = null; panel.hidden = true; insinuar(); refrescar(); if (foco) c.boton.focus()
   }
   const marcar = (c, si) => { c.boton.classList.toggle('abierto', si); c.boton.setAttribute('aria-expanded', si) }
+  // Con mouse el panel sigue abierto sobre el círculo, sobre el panel y en el camino de uno a otro
+  let espera = 0, salida = 0, lejos = Infinity
+  const irse = ms => { salida ||= setTimeout(() => { salida = 0; if (!panel.querySelector(':focus-visible')) cerrar() }, ms) }
+  addEventListener('pointermove', e => {
+    if (!abierto || e.pointerType !== 'mouse') return
+    const q = panel.getBoundingClientRect(), dx = Math.max(q.left - e.clientX, 0, e.clientX - q.right), dy = Math.max(q.top - e.clientY, 0, e.clientY - q.bottom), d = Math.hypot(dx, dy), c = abierto.r
+    const acerca = d < lejos - 0.5; lejos = d
+    if (d < 16 || c && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 26 || acerca && !e.buttons) { clearTimeout(salida); salida = 0; if (d >= 16 && !(c && Math.hypot(e.clientX - c.x, e.clientY - c.y) < 26)) irse(350) } else irse(200)
+  })
+  document.documentElement.addEventListener('pointerleave', e => { if (abierto && e.pointerType === 'mouse') irse(200) })
   // Al costado de lo que se cambia, sin taparlo; después queda quieto
   function acomodar(c) {
     const [w, h] = tamano, a = panel.offsetWidth, l = panel.offsetHeight, r = c.r ?? { x: w / 2, y: h / 2, x0: w / 2, x1: w / 2 }
@@ -201,8 +213,8 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
       if (!c) {
         const boton = nodo('button', 'circulo'); c = { clave, parte, boton, normal: new THREE.Vector3(), op: 0 }; circulos.set(id, c)
         boton.dataset.clave = clave; boton.setAttribute('aria-haspopup', 'dialog'); boton.setAttribute('aria-expanded', false)
-        boton.onclick = e => abrir(c, e.detail === 0)
-        boton.onpointerenter = e => { if (e.pointerType === 'mouse') { encima = c; insinuar() } }
+        boton.onclick = e => { if (abierto === c && e.pointerType !== 'mouse') cerrar(e.detail === 0); else abrir(c, e.detail === 0) }
+        boton.onpointerenter = e => { if (e.pointerType === 'mouse') { encima = c; insinuar(); clearTimeout(espera); espera = setTimeout(() => { if (encima === c) abrir(c) }, abierto ? 140 : 40) } }
         boton.onpointerleave = () => { if (encima === c) { encima = null; insinuar() } }
         // Con teclado la camiseta gira para mostrarlo
         boton.onfocus = () => { if (boton.matches(':focus-visible') && !(c.op > 0.6)) mirar(clave === 'base' && parte || LADO_DE[clave] === 'espalda' ? 'espalda' : clave === 'mangas' ? (parte ? 'manga' : 'otra') : 'frente') }
@@ -250,7 +262,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     if (Math.abs(antes - encendido) > 1e-3 || !encendido && antes) refrescar()
     brillo.uZona.value.w = encendido
     if (!tela) return
-    escala = Math.min(1, alto * camera.zoom / 600) // con la camiseta chica en pantalla, se achican para no pisarse
+    escala = THREE.MathUtils.clamp(alto * camera.zoom / 600, 0.6, 1) // con la camiseta chica en pantalla, se achican
     for (const c of circulos.values()) if (!c.boton.hidden) apoyar(c, dt)
   }
   ubicar()

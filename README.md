@@ -46,4 +46,4 @@ Todo lo que el cliente puede elegir está en `src/disenos.js`. Las posiciones y 
 `disenos/miami/` tiene el diseño, el parche y el HDRI; `disenos/tela/`, las texturas de la tela (`scripts/tela.py`). La plantilla se regenera con `scripts/plantilla.py` si cambian los UV.
 
 - `src/layers.js`: compone las capas en GPU y las suma al material.
-- `src/editor.js`: personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela, visible solo de frente; al tocarlo se abre su panel (`filas` define qué se elige en cada uno, `lugares` dónde va cada círculo). La luz que recorre los impresos se regula en `brillo`, en `src/config.js`.
+- `src/editor.js`: personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela, visible solo de frente; con el cursor encima, o al tocarlo, aparece su panel (`filas` define qué se elige en cada uno, `lugares` dónde va cada círculo). La luz que recorre los impresos se regula en `brillo`, en `src/config.js`.
