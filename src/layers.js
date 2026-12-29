@@ -103,7 +103,7 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x)${tipo === 'stiff' ? ' * 10.0' : ''};`)
     s.fragmentShader = s.fragmentShader.replace('? 1.0 : 0.22;', '? 1.0 : 0.22 + uFino.z * 0.95;') // y con más luz
       .replace('#include <common>', `#include <common>
-      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino; uniform vec4 uRaso; uniform vec2 uRayas; // uRaso: rugosidad, metal, celdas, fuerza de las líneas
+      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino; uniform vec4 uRaso; uniform vec2 uRayas; // uRaso: rugosidad, metal, celdas, profundidad de las tiras
       uniform vec4 uCaja, uZona, uBordado; uniform sampler2D uBordadoC, uBordadoN; // uBordado: lugar del escudo.
       // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
       // Inclina la normal según una textura con coordenadas q (la v de la textura crece hacia arriba en q)
@@ -127,25 +127,21 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
         }
         float cosido = relieve.z;
         float trama = (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));
-        // Pares de líneas tejidas. linea: el hilo que sobresale, entre: la banda del medio, ladera: hacia dónde se inclina
-        float linea = 0.0, entre = 0.0, ladera = 0.0;
+        // Tiras en bajo relieve: solo inclinan la normal en las dos paredes del canal, sin tocar color ni brillo
+        float pared = 0.0;
         if (uRaso.w > 0.0 && gl_FrontFacing && vPlantilla.y > 0.045) {
-          float d = abs(fract(vPlantilla.x * uRayas.x + uRayas.y) - 0.5), lado = sign(fract(vPlantilla.x * uRayas.x + uRayas.y) - 0.5);
-          float w = max(fwidth(vPlantilla.x) * uRayas.x, 1e-5), medio = 0.012, a = (d - 0.095) * lado;
-          linea = clamp((medio - abs(d - 0.095)) / w + 0.5, 0.0, 1.0) * min(1.0, medio * 2.0 / w); // más fina que un píxel: se atenúa, no titila
-          entre = clamp((0.095 - d) / w + 0.5, 0.0, 1.0);
-          float libre = uRaso.w * (1.0 - cosido) * (1.0 - impreso.r); linea *= libre; entre *= libre;
-          ladera = linea * clamp(a / medio, -1.0, 1.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), min(linea * 0.24, 0.5));
+          float x = fract(vPlantilla.x * uRayas.x + uRayas.y) - 0.5, w = max(fwidth(vPlantilla.x) * uRayas.x, 1e-5);
+          float ancho = 0.06, real = max(ancho, w * 1.5); // de lejos la pared se ensancha y se suaviza, para que no titile
+          pared = sign(x) * (1.0 - smoothstep(0.0, real, abs(abs(x) - 0.19))) * ancho / real * uRaso.w * (1.0 - cosido) * (1.0 - impreso.r);
         }` : `vec3 fino = texture2D(uMapa, vFino).rgb;`}
         ${tipo === 'hilo' ? 'diffuseColor.rgb = max(diffuseColor.rgb - 0.18, 0.0); diffuseColor.a = fino.b; if (fino.b < 0.01) discard;' : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + {
-        tela: 'roughnessFactor = clamp(roughnessFactor * uRaso.x * (1.0 - min(linea * 0.35 + entre * 0.16, 0.8)) * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0) * trama), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g; roughnessFactor = mix(roughnessFactor, 0.5, cosido);',
+        tela: 'roughnessFactor = clamp(roughnessFactor * uRaso.x * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0) * trama), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g; roughnessFactor = mix(roughnessFactor, 0.5, cosido);',
         stiff: 'roughnessFactor = fino.b;', hilo: 'roughnessFactor = uFino.y;' }[tipo])
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (tipo === 'tela' ? `if (gl_FrontFacing) {
-          vec2 n = (texture2D(uTejidoN, vPlantilla * uTela.x).xy * 2.0 - 1.0) * uTela.y * trama * (1.0 - min(linea, 1.0));
+          vec2 n = (texture2D(uTejidoN, vPlantilla * uTela.x).xy * 2.0 - 1.0) * uTela.y * trama;
           n += (texture2D(uArrugas, vPlantilla * uArr.x).xy * 2.0 - 1.0) * (uArr.y + uArr.z * clamp(vPliegue, 0.0, 1.0)) * (1.0 - impreso.r * min(uRaso.y * 8.0, 1.0)); // el vinilo alisa el satinado
-          n.x += ladera * 0.3;
+          n.x -= pared * 0.32;
           const float e = 1.25 / 2048.0; // borde del impreso: pendiente de su cobertura
           n -= vec2(texture2D(uImpreso, vPlantilla + vec2(e, 0.0)).r - texture2D(uImpreso, vPlantilla - vec2(e, 0.0)).r,
                     texture2D(uImpreso, vPlantilla - vec2(0.0, e)).r - texture2D(uImpreso, vPlantilla + vec2(0.0, e)).r) * 0.45 * uTela.w * (1.0 - hilos.a);
