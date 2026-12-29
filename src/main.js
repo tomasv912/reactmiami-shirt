@@ -114,7 +114,7 @@ const watchSize = new ResizeObserver(resize); watchSize.observe(canvas)
 
 // ---------- Puntero: sobre la camiseta se toca la tela, sobre el fondo se rota ----------
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(), tmp = new THREE.Vector3(), prev = new THREE.Vector3()
-let mode = null, id = null, x = 0, y = 0, time = 0, over = false
+let mode = null, id = null, x = 0, y = 0, recorrido = 0, time = 0, over = false
 const aim = e => {
   const r = canvas.getBoundingClientRect()
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera)
@@ -125,19 +125,19 @@ canvas.addEventListener('pointerdown', e => {
   canvas.classList.add('raton') // el borde de foco es solo para quien llega con el teclado
   if (e.shiftKey) {
     canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
-    tela.touch(null); over = false; editor?.cerrar(); mode = 'mover'; canvas.style.cursor = 'grabbing'; return
+    tela.touch(null); over = false; mode = 'mover'; canvas.style.cursor = 'grabbing'; return
   }
   const hit = aim(e)
   canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
   tela.touch(null)
-  if (e.pointerType !== 'mouse') editor?.apuntar(e.clientX, e.clientY, !!hit) // con el dedo se elige tocando
   if (hit) { mode = 'tela'; plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(tmp), hit.point); tela.startDrag(hit) }
   else { mode = 'rotar'; spin.active = true }
-  canvas.style.cursor = 'grabbing'
+  recorrido = 0; canvas.style.cursor = 'grabbing'
 })
 canvas.addEventListener('pointermove', e => {
   if (!tela) return
   if (mode && e.pointerId !== id) return
+  if (mode) recorrido += Math.abs(e.movementX) + Math.abs(e.movementY)
   if (mode === 'rotar') { spin.dx += (e.clientX - x) * 0.008; spin.dy += (e.clientY - y) * 0.003; x = e.clientX; y = e.clientY; return }
   if (mode === 'mover') { desplazar(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; return }
   if (!mode && e.shiftKey) { tela.touch(null); over = false; canvas.style.cursor = 'move'; return }
@@ -145,7 +145,6 @@ canvas.addEventListener('pointermove', e => {
   if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) tela.moveDrag(tmp); return }
   canvas.style.cursor = hit ? 'grab' : 'ew-resize'
   if (e.pointerType !== 'mouse') return
-  editor?.apuntar(e.clientX, e.clientY, !!hit)
   if (hit) {
     const dt = Math.max((e.timeStamp - time) / 1000, 0.008)
     tela.touch(hit, over ? tmp.subVectors(hit.point, prev).divideScalar(dt).clone() : new THREE.Vector3(), ray.ray.direction)
@@ -155,10 +154,11 @@ canvas.addEventListener('pointermove', e => {
 })
 const release = e => {
   if (!mode || e.pointerId !== id) return
+  if (mode === 'rotar' && recorrido < 4 && e.type === 'pointerup') editor?.cerrar() // un clic en el fondo cierra el panel
   tela.endDrag(); spin.active = false; mode = null; over = false
 }
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release)
-canvas.addEventListener('pointerleave', e => { if (!mode) { if (e.pointerType === 'mouse' && !e.relatedTarget?.closest?.('.zona')) editor?.cerrar(); tela?.touch(null); over = false } })
+canvas.addEventListener('pointerleave', e => { if (!mode) { tela?.touch(null); over = false } })
 for (const t of ['keydown', 'keyup']) addEventListener(t, e => { if (e.key === 'Shift' && !mode) canvas.style.cursor = t === 'keydown' ? 'move' : '' })
 canvas.addEventListener('blur', () => canvas.classList.remove('raton'))
 canvas.addEventListener('keydown', e => {
@@ -197,7 +197,7 @@ const componer = () => {
 if (CONFIG.editor) editor = crearEditor($('editor'), {
   camera, canvas, brillo: fino, refrescar, alCambiar: () => componer(),
   precargar: urls => capas.precargar(urls),
-  mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1 }[lado] ?? 0) },
+  mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1, otra: 1.1 }[lado] ?? 0) },
 })
 if (editor) estado = editor.estado
 else $('editor').remove()

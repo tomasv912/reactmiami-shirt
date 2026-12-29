@@ -1,5 +1,5 @@
 // Catálogo: lo que el cliente puede elegir. Posiciones y tamaños en píxeles de la plantilla de 4096.
-// Se elige sobre la camiseta: al pasar el cursor por un impreso aparecen sus botones.
+// Se elige sobre la camiseta, con los círculos. `nombre` y `tipo` son los textos del panel, iguales a los de Figma.
 const D = './disenos/miami/', T = './disenos/tela/'
 
 // De la caja de Figma a la plantilla de 4096: centro y tamaño. `borde`: lo que la imagen sobresale (el aro del escudo).
@@ -10,6 +10,7 @@ const SOLO = { // un solo sponsor adelante
   neon: caja(299.9, 656.9, 361.1, 101.6), 'neon-simbolo': caja(391, 617, 181, 185),
 }
 const PATRON = [caja(326, 1328, 128.5, 647), caja(988, 1328, 128.5, 647)], LOGO = [caja(260, 1331.1, 260.7, 454.1), caja(921.3, 1299.4, 260.7, 454.2)]
+const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PALMERAS = [caja(271.2, 1331.1, 219, 454.1), caja(932.6, 1299.4, 219, 454.2)]
 // React Miami como principal: siempre al medio, adelante
 const REACT = { 'react-1': caja(216.4, 561.4, 528.3, 257.2), 'react-2': caja(196.9, 603.2, 563.7, 173.1), 'react-3': caja(222, 564.4, 517, 228.1) }
 const ATRAS_ARRIBA = { databricks: caja(1197.9, 289, 360, 57), 'databricks-texto': caja(1197.9, 283, 360, 70), neon: caja(1254.9, 291, 246, 69) }
@@ -20,19 +21,21 @@ export const CATALOGO = {
   // Las dos se generan con scripts/preparar.py. `tinta`: color para sponsors en blanco y dorsales.
   bases: [
     { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', tinta: '#fff3de' },
+    { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', tinta: '#fff5dc' },
   ],
 
   // Medidas de la sección "Location" de Figma: caja(x, y, ancho, alto) tal como figura en el frame de 2048.
   // `lugares` = dónde va cada opción según la versión. Si una opción no está, en ese lugar no se ofrece.
+  marcas: { databricks: 'databricks', neon: 'neon', react: 'React Miami' },
   sponsors: [
-    { id: 'databricks', marca: 'databricks', imagen: D + 'databricks.png' },
-    { id: 'databricks-texto', marca: 'databricks', imagen: D + 'databricks-texto.png' },
-    { id: 'databricks-simbolo', marca: 'databricks', imagen: D + 'databricks-simbolo.png' },
-    { id: 'neon', marca: 'neon', imagen: D + 'neon.png' },
-    { id: 'neon-simbolo', marca: 'neon', imagen: D + 'neon-simbolo.png' },
+    { id: 'databricks', marca: 'databricks', tipo: 'Full Logomark', imagen: D + 'databricks.png' },
+    { id: 'databricks-texto', marca: 'databricks', tipo: 'Wordmark', imagen: D + 'databricks-texto.png' },
+    { id: 'databricks-simbolo', marca: 'databricks', tipo: 'Symbol', imagen: D + 'databricks-simbolo.png' },
+    { id: 'neon', marca: 'neon', tipo: 'Full Logomark', imagen: D + 'neon.png' },
+    { id: 'neon-simbolo', marca: 'neon', tipo: 'Symbol', imagen: D + 'neon-simbolo.png' },
   ],
   // React Miami como sponsor principal. Al elegirlo, Databricks y Neon pasan los dos a la espalda: siempre están.
-  principales: ['react-1', 'react-2', 'react-3'].map(id => ({ id, marca: 'react', imagen: D + id + '.png' })),
+  principales: ['react-1', 'react-2', 'react-3'].map((id, i) => ({ id, marca: 'react', tipo: `Version ${i + 1}`, imagen: D + id + '.png' })),
   versiones: { // `miami`: lugares posibles; el primero es el de arranque
     frente: {
       sponsor: { databricks: caja(216.5, 621.1, 527.8, 83.3), neon: caja(335.9, 621.3, 289, 81.3) },
@@ -52,27 +55,23 @@ export const CATALOGO = {
     react: { sponsor: REACT, sponsor2: ATRAS_ARRIBA, sponsor3: ATRAS_ABAJO, miami: [] }, // atrás ya están los dos lugares ocupados
   },
   miami: [
-    { id: 'rosa', imagen: D + 'react-miami-rosa.png' },
-    { id: 'negra', imagen: D + 'react-miami-negra.png' },
-    { id: 'lisa', imagen: D + 'react-miami.png' },
+    { id: 'rosa', nombre: 'Pink Extrusion', imagen: D + 'react-miami-rosa.png' },
+    { id: 'negra', nombre: 'Black Extrusion', imagen: D + 'react-miami-negra.png' },
+    { id: 'lisa', nombre: 'No Extrusion', imagen: D + 'react-miami.png' },
   ],
 
   marca: D + 'marca.png',
   pechos: [
-    { id: 'horizontal', marca: caja(267.3, 440.4, 96, 50.4), escudo: caja(617.7, 423.5, 84.2, 84.2, 3.3) },
-    { id: 'vertical', marca: caja(434.8, 402, 101, 53), escudo: caja(446.8, 498, 77, 77, 3) },
+    { id: 'horizontal', nombre: 'Horizontal', marca: caja(267.3, 440.4, 96, 50.4), escudo: caja(617.7, 423.5, 84.2, 84.2, 3.3) },
+    { id: 'vertical', nombre: 'Vertical', marca: caja(434.8, 402, 101, 53), escudo: caja(446.8, 498, 77, 77, 3) },
   ],
-  escudos: ['rosa', 'verde', 'negro-rosa', 'rosa-verde', 'negro', 'blanco'].map(id => ({ id, imagen: D + `escudo-${id}.png`, bordado: D + `escudo-${id}` })), // `bordado`: scripts/bordado.py
+  escudos: Object.entries({ rosa: 'Pink', verde: 'Green', 'negro-rosa': 'Black + Pink', 'rosa-verde': 'Pink + Green', negro: 'Black on White', blanco: 'White on Black' }).map(([id, nombre]) => ({ id, nombre, imagen: D + `escudo-${id}.png`, bordado: D + `escudo-${id}` })), // `bordado`: scripts/bordado.py
   bordado: { margen: 1024 / 928 }, // el bordado trae aire alrededor para su sombra,
 
   mangas: [ // una caja por manga; `ancho` y `alto` = lo que ocupa el dibujo, para el cursor
-    { id: 'patron', imagen: D + 'manga-patron.png', ancho: 134, alto: 926, cajas: PATRON },
-    { id: 'patron-negro', imagen: D + 'manga-patron.png', tinte: '#000000', ancho: 134, alto: 926, cajas: PATRON },
-    { id: 'logo', imagen: D + 'manga-logo.png', ancho: 432, alto: 267, cajas: LOGO },
-    { id: 'logo-negro', imagen: D + 'manga-logo.png', tinte: '#000000', ancho: 432, alto: 267, cajas: LOGO },
-    { id: 'color', imagen: D + 'manga-color.png', ancho: 432, alto: 267, cajas: LOGO },
-    { id: 'palmeras', imagen: D + 'manga-palmeras.png', ancho: 348, alto: 267, cajas: [caja(271.2, 1331.1, 219, 454.1), caja(932.6, 1299.4, 219, 454.2)] },
-  ],
+    ...[['patron', 'Cream', 134, 926, PATRON], ['patron-color', 'Color Illustration', 156, 1166, PATRON_VI], ['patron-palmeras', 'Cream Illustration', 156, 1126, PATRON_VI], ['patron', 'Black', 134, 926, PATRON]].map(m => ['Pattern', ...m]),
+    ...[['logo', 'Cream', 432, 267, LOGO], ['color', 'Color Illustration', 432, 267, LOGO], ['palmeras', 'Cream Illustration', 348, 267, PALMERAS], ['logo', 'Black', 432, 267, LOGO]].map(m => ['VI - React Miami', ...m]),
+  ].map(([diseno, imagen, tipo, ancho, alto, cajas]) => ({ id: imagen + (tipo === 'Black' ? '-negro' : ''), diseno, tipo, imagen: D + `manga-${imagen}.png`, tinte: tipo === 'Black' ? '#000000' : undefined, ancho, alto, cajas })),
 
   // roughness y metalness de cada acabado. `sublimado` solo tiñe: conserva el material de la tela.
   acabados: {
@@ -90,5 +89,8 @@ export const CATALOGO = {
   // Arrugas finas: `reposo` siempre visibles; las del movimiento se regulan en el panel
   arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 },
 
-  inicial: { base: 'base-1', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', volver: 'frente', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true },
+  // Círculo de la base: en la panza y en la espalda, donde nunca hay un impreso
+  lugaresBase: [caja(80, 1030, 800, 60), caja(1021, 620, 700, 60)],
+
+  inicial: { base: 'base-1', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true },
 }

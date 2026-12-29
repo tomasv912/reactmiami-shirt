@@ -2,12 +2,11 @@ import * as THREE from 'three'
 import { CATALOGO as C } from './disenos.js'
 import { LADO } from './layers.js'
 
-// Personalización sobre la camiseta. Cada impreso es una zona: con el cursor encima aparecen sus botones.
+// Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: al tocarlo se abre su panel.
 const CLAVE = 'camiseta-propuesta-2'
 const de = (lista, id) => lista.find(o => o.id === id)
 const SPONSORS = [...C.sponsors, ...C.principales], marca = id => de(SPONSORS, id).marca
 const TRES = ['sponsor', 'sponsor2', 'sponsor3']
-const ciclo = (lista, x, d) => lista[(lista.indexOf(x) + d + lista.length) % lista.length]
 
 // ---------- Estado ----------
 // Un sponsor que no existe en su lugar (el símbolo, atrás) pasa a su versión completa
@@ -20,7 +19,7 @@ function normalizar(e) {
 function leer() {
   try { // lo guardado puede ser de un catálogo viejo
     const g = { ...C.inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }
-    const vale = C.versiones[g.version] && C.versiones[g.volver] && g.volver !== 'react' && [['base', C.bases], ['sponsor', SPONSORS], ['sponsor2', C.sponsors], ['sponsor3', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami]].every(([k, l]) => de(l, g[k]))
+    const vale = C.versiones[g.version] && [['base', C.bases], ['sponsor', SPONSORS], ['sponsor2', C.sponsors], ['sponsor3', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami]].every(([k, l]) => de(l, g[k]))
     // Databricks y Neon, siempre los dos
     const [x, y, z] = TRES.map(l => vale && marca(g[l]))
     if (vale && (g.version === 'react' ? x === 'react' && y !== z : x !== 'react' && x !== y)) return normalizar(g)
@@ -56,209 +55,212 @@ export const bordado = e => {
 }
 export const inicial = () => ({ ...C.inicial })
 
-// ---------- Botones ----------
-const ICONOS = {
-  antes: 'M12.5 4 6.5 10l6 6', despues: 'M7.5 4l6 6-6 6', sube: 'M4 12.5 10 6.5l6 6', baja: 'M4 7.5l6 6 6-6',
-  voltear: 'M4 9.5a6 6 0 0 1 10.6-3.2M16 10.5A6 6 0 0 1 5.4 13.7M15 2.8v3.7h-3.7M5 17.2v-3.7h3.7',
-  ver: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5ZM10 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4Z',
-  tapar: 'M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5ZM10 12.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4ZM3.5 16.5l13-13',
+// ---------- Qué se puede cambiar ----------
+const otra = m => m === 'databricks' ? 'neon' : 'databricks'
+// El sponsor de una marca para un lugar, del mismo tipo si existe ahí
+const deMarca = (lugar, m, tipo) => (SPONSORS.find(o => o.marca === m && o.tipo === tipo && lugar[o.id]) ?? de(SPONSORS, m)).id
+const unir = l => { // la caja que las contiene
+  const x0 = Math.min(...l.map(c => c.x - c.ancho / 2)), x1 = Math.max(...l.map(c => c.x + c.ancho / 2)), y0 = Math.min(...l.map(c => c.y - c.alto / 2)), y1 = Math.max(...l.map(c => c.y + c.alto / 2))
+  return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, ancho: x1 - x0, alto: y1 - y0 }
 }
-const ZONAS = { sponsor: 'Sponsor', sponsor2: 'Segundo sponsor', sponsor3: 'Tercer sponsor', pecho: 'Marca y escudo', escudo: 'Escudo', mangas: 'Mangas', miami: 'React Miami' }
+function principal(e, m) { // Databricks y Neon siguen siempre los dos
+  const v = C.versiones, tipo = de(SPONSORS, e.sponsor).tipo
+  if (m === marca(e.sponsor)) return
+  if (m === 'react') { // el de adelante se va atrás, al lugar libre
+    if (e.version === 'arriba') e.sponsor3 = e.sponsor
+    else { e.sponsor3 = e.sponsor2; e.sponsor2 = e.sponsor }
+    e.version = 'react'; e.sponsor = C.principales[0].id
+  } else if (e.version === 'react') { // el otro se queda donde estaba
+    const arriba = marca(e.sponsor2) !== m
+    e.version = arriba ? 'arriba' : 'abajo'; if (!arriba) e.sponsor2 = e.sponsor3
+    e.sponsor = m
+  } else { const antes = e.sponsor; e.sponsor = deMarca(v[e.version].sponsor, m, tipo); e.sponsor2 = marca(antes) }
+}
+// Filas del panel: [nombre, opciones [valor, texto], valor actual, qué hacer al elegir]
+function filas(e, k) {
+  const v = C.versiones[e.version], lista = (nombre, l, clave) => [nombre, l.map(o => [o.id, o.nombre]), e[clave], id => { e[clave] = id }]
+  const tipos = (l, lugar = v[l]) => ['Type', SPONSORS.filter(o => o.marca === marca(e[l]) && lugar[o.id]).map(o => [o.id, o.tipo]), e[l], id => { e[l] = id }]
+  const marcas = l => l.map(m => [m, C.marcas[m]])
+  if (k === 'sponsor') {
+    const dos = e.version === 'frente'
+    return [
+      ['Amount', [[1, '1'], [2, '2']], dos ? 2 : 1, n => {
+        if (n === 1) e.version = 'arriba'
+        else { if (e.version === 'react') { e.sponsor = e.sponsor2; e.sponsor2 = e.sponsor3 } e.version = 'frente' }
+      }],
+      ['Sponsor', dos ? [...['databricks', 'neon'].map(m => [m, `${C.marcas[m]} + ${C.marcas[otra(m)]}`]), ...marcas(['react'])] : marcas(['databricks', 'neon', 'react']), marca(e.sponsor), m => principal(e, m)],
+      tipos('sponsor'),
+    ]
+  }
+  if (k === 'sponsor2' || k === 'sponsor3') {
+    const par = e.version !== 'react' ? 'sponsor' : k === 'sponsor2' ? 'sponsor3' : 'sponsor2'
+    const cual = ['Sponsor', marcas(['databricks', 'neon']), marca(e[k]), m => { // las marcas no se repiten: se intercambian
+      const mio = e[k], suyo = e[par]; e[k] = deMarca(v[k], m, de(SPONSORS, mio).tipo); e[par] = deMarca(v[par], marca(mio), de(SPONSORS, suyo).tipo)
+    }]
+    return e.version === 'react' ? [cual, tipos(k)] : [['Position', [['arriba', 'Top'], ['abajo', 'Bottom']], e.version, x => { e.version = x }], cual, tipos(k)]
+  }
+  if (k === 'miami') return [
+    ['Visibility', [[true, 'Visible'], [false, 'Hidden']], e.miamiVisible, x => { e.miamiVisible = x }],
+    lista('Version', C.miami, 'miami'),
+    ['Position', e.version === 'frente' ? [[1, 'Top'], [0, 'Bottom']] : [[0, e.version === 'arriba' ? 'Bottom' : 'Top']], e.miamiLugar, x => { e.miamiLugar = x }],
+  ]
+  if (k === 'pecho') return [lista('Layout', C.pechos, 'pecho'), lista('Crest', C.escudos, 'escudo')]
+  if (k === 'mangas') {
+    const m = de(C.mangas, e.mangas)
+    return [
+      ['Design', [...new Set(C.mangas.map(o => o.diseno))].map(d => [d, d]), m.diseno, d => { e.mangas = C.mangas.find(o => o.diseno === d && o.tipo === m.tipo).id }],
+      ['Type', C.mangas.filter(o => o.diseno === m.diseno).map(o => [o.id, o.tipo]), m.id, id => { e.mangas = id }],
+    ]
+  }
+  return [lista('Design', C.bases, 'base')]
+}
+const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', base: 'Base' })[k]
+// Dónde va cada círculo. Lo que se elige junto lleva uno solo.
+function lugares(e) {
+  const i = impresos(e), caja = k => i.filter(x => x.clave === k).map(x => x.zona ?? x.caja), dos = e.version === 'frente'
+  const pecho = [...caja('pecho'), ...caja('escudo')]
+  return Object.entries({
+    base: C.lugaresBase, mangas: caja('mangas'), pecho: e.pecho === 'vertical' ? [unir(pecho)] : pecho,
+    sponsor: dos ? [unir([...caja('sponsor'), ...caja('sponsor2')])] : caja('sponsor'),
+    sponsor2: dos ? [] : caja('sponsor2'), sponsor3: caja('sponsor3'), miami: caja('miami'),
+  }).flatMap(([clave, l]) => l.map((caja, parte) => ({ clave, parte, caja })))
+}
+
+// ---------- Círculos y panel ----------
+const nodo = (tipo, clase, padre) => { const n = document.createElement(tipo); n.className = clase; if (tipo === 'button') n.type = 'button'; padre?.append(n); return n }
+const FLECHA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.4 3.2 4.6 6l2.8 2.8"/></svg>', CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4m0-6.4L2.8 9.2"/></svg>'
+const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda' }
 
 export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, precargar, refrescar }) {
-  const estado = leer()
-  let tela = null, puntos = null, zonas = [], activa = null, sobreBoton = false, gracia = 0, cierre = 0, tamano = [1, 1], pose = null
+  const estado = leer(), circulos = new Map()
+  let tela = null, puntos = null, abierto = null, encima = null, tamano = [1, 1], escala = 1, alto = 1
+  raiz.lang = 'en'
+  // La rueda sobre la interfaz también hace zoom
+  raiz.addEventListener('wheel', e => { e.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel', e)) }, { passive: false })
 
-  // --- Acciones ---
-  const cambiar = lado => {
+  // --- Panel ---
+  const panel = nodo('div', 'opciones', raiz), cabeza = nodo('div', 'fila', panel), nombre = nodo('span', 'titulo', cabeza), cruz = nodo('button', 'cruz', cabeza), cuerpo = new Map()
+  panel.hidden = true; panel.setAttribute('role', 'dialog'); nombre.id = 'titulo-opciones'; panel.setAttribute('aria-labelledby', nombre.id)
+  cruz.innerHTML = CRUZ; cruz.setAttribute('aria-label', 'Close'); cruz.onclick = e => cerrar(e.detail === 0)
+  addEventListener('keydown', e => { if (e.key === 'Escape' && abierto) cerrar(panel.contains(document.activeElement)) })
+  function llenar() {
+    const l = filas(estado, abierto.clave); nombre.textContent = titulo(estado, abierto.clave)
+    for (const [k, f] of cuerpo) if (!l.some(x => x[0] === k)) { f.fila.remove(); cuerpo.delete(k) }
+    l.forEach(([k, opciones, actual, elegir], i) => {
+      let f = cuerpo.get(k)
+      if (!f) { // las filas se reusan: la flecha bajo el cursor no se mueve ni pierde el foco
+        const fila = nodo('div', 'fila'); nodo('span', '', fila).textContent = k
+        const caja = nodo('div', 'valor-opcion', fila), antes = nodo('button', '', caja), texto = nodo('span', '', caja), despues = nodo('button', 'despues', caja)
+        antes.innerHTML = despues.innerHTML = FLECHA; antes.setAttribute('aria-label', `${k}: previous`); despues.setAttribute('aria-label', `${k}: next`); texto.setAttribute('aria-live', 'polite')
+        cuerpo.set(k, f = { fila, antes, texto, despues })
+      }
+      if (panel.children[i + 1] !== f.fila) panel.insertBefore(f.fila, panel.children[i + 1] ?? null)
+      const n = Math.max(0, opciones.findIndex(o => o[0] === actual)), pasar = d => () => { elegir(opciones[(n + d + opciones.length) % opciones.length][0]); cambiar() }
+      f.texto.textContent = opciones[n][1]; f.antes.onclick = pasar(-1); f.despues.onclick = pasar(1)
+      f.antes.disabled = f.despues.disabled = opciones.length < 2
+    })
+  }
+  function cambiar() {
     normalizar(estado)
     try { const { insinuar, ...g } = estado; localStorage.setItem(CLAVE, JSON.stringify(g)) } catch {}
-    ubicar(); botones(); if (lado) mirar(lado); alCambiar()
+    ubicar(); if (abierto) llenar(); alCambiar()
   }
-  const elegir = d => {
-    const k = activa.clave
-    if (k === 'sponsor') { // adelante: los sponsors y, después, React Miami
-      const antes = estado.sponsor, hay = C.versiones[estado.version === 'react' ? estado.volver : estado.version].sponsor
-      const nuevo = ciclo([...C.sponsors.filter(o => hay[o.id]), ...C.principales], de(SPONSORS, antes), d)
-      if (nuevo.marca === 'react' && estado.version !== 'react') { // entra React: el de adelante se va atrás, al lugar libre
-        estado.volver = estado.version; estado.version = 'react'
-        if (estado.volver === 'arriba') estado.sponsor3 = antes
-        else { estado.sponsor3 = estado.sponsor2; estado.sponsor2 = antes }
-      } else if (nuevo.marca !== 'react' && estado.version === 'react') { // sale React: vuelve el armado anterior
-        estado.version = estado.volver
-        if (marca(estado.sponsor2) === nuevo.marca) estado.sponsor2 = estado.sponsor3
-      } else if (nuevo.marca === marca(estado.sponsor2)) estado.sponsor2 = antes
-      estado.sponsor = nuevo.id
-    } else if (k === 'sponsor2' || k === 'sponsor3') {
-      const otro = estado.version !== 'react' ? 'sponsor' : k === 'sponsor2' ? 'sponsor3' : 'sponsor2', antes = estado[k], hay = C.versiones[estado.version][k]
-      const nuevo = ciclo(C.sponsors.filter(o => hay[o.id]), de(C.sponsors, antes), d)
-      // las dos marcas no se repiten: si la otra ya está puesta, se intercambian
-      if (nuevo.marca === marca(estado[otro])) estado[otro] = antes
-      estado[k] = nuevo.id
-    } else { const l = { pecho: C.pechos, escudo: C.escudos, mangas: C.mangas, miami: C.miami }[k]; estado[k] = ciclo(l, de(l, estado[k]), d).id }
-    cambiar()
+  function abrir(c, teclado) {
+    if (abierto === c) return cerrar(teclado)
+    if (abierto) marcar(abierto, false)
+    abierto = c; cuerpo.forEach(f => f.fila.remove()); cuerpo.clear(); llenar(); marcar(c, true)
+    panel.hidden = false; acomodar(c); insinuar(); refrescar()
+    if (teclado) panel.querySelector('button:not(.cruz):enabled')?.focus()
   }
-  // El botón que está bajo el cursor pasa a manejar otra zona
-  const pasar = (x, y) => {
-    [grupos[x], grupos[y]] = [grupos[y], grupos[x]]
-    for (const k of [x, y]) { grupos[k].dataset.clave = k; grupos[k].setAttribute('aria-label', ZONAS[k]) }
-    activa = { clave: y, parte: 0 }
+  function cerrar(foco) {
+    if (!abierto) return
+    const c = abierto; marcar(c, false); abierto = null; panel.hidden = true; insinuar(); refrescar(); if (foco) c.boton.focus()
   }
-  const acciones = () => { // [icono, nombre, qué hace]
-    const k = activa.clave, v = estado.version, l = []
-    if (k === 'miami' && !estado.miamiVisible) return [['tapar', 'Mostrar', () => { estado.miamiVisible = true; cambiar() }]]
-    if (v === 'react' && (k === 'sponsor2' || k === 'sponsor3')) return [['voltear', 'Pasar al frente', () => { // reemplaza a React; el otro queda en su lugar
-      const c = activa.clave, otro = c === 'sponsor2' ? 'sponsor3' : 'sponsor2'
-      estado.version = otro === 'sponsor2' ? 'arriba' : 'abajo'; estado.sponsor = estado[c]; estado.sponsor2 = estado[otro]
-      pasar(c, 'sponsor'); cambiar('frente') }]]
-    if (k === 'sponsor' && v === 'frente' || k === 'sponsor2') l.push(v === 'frente'
-      ? ['voltear', 'Pasar a la espalda', () => {
-        if (activa.clave === 'sponsor') {
-          [estado.sponsor, estado.sponsor2] = [estado.sponsor2, estado.sponsor]
-          pasar('sponsor', 'sponsor2')
-        }
-        estado.version = 'arriba'; cambiar('espalda') }]
-      : ['voltear', 'Pasar al frente', () => { estado.version = 'frente'; cambiar('frente') }])
-    if (k === 'sponsor2' && v !== 'frente') l.push([v === 'arriba' ? 'baja' : 'sube', v === 'arriba' ? 'Bajar' : 'Subir', () => { estado.version = v === 'arriba' ? 'abajo' : 'arriba'; cambiar() }])
-    if (k === 'miami') {
-      if (C.versiones[v].miami.length > 1) l.push([estado.miamiLugar ? 'baja' : 'sube', estado.miamiLugar ? 'Bajar' : 'Subir', () => { estado.miamiLugar = 1 - estado.miamiLugar; cambiar() }])
-      l.push(['ver', 'Ocultar', () => { estado.miamiVisible = false; cambiar() }])
-    }
-    return l
+  const marcar = (c, si) => { c.boton.classList.toggle('abierto', si); c.boton.setAttribute('aria-expanded', si) }
+  // Al costado de lo que se cambia, sin taparlo; después queda quieto
+  function acomodar(c) {
+    const [w, h] = tamano, a = panel.offsetWidth, l = panel.offsetHeight, r = c.r ?? { x: w / 2, y: h / 2, x0: w / 2, x1: w / 2 }
+    const der = Math.max(r.x1, r.x + 24) + 20, izq = Math.min(r.x0, r.x - 24) - 20 - a, medio = p.set(0, 0, 0).project(camera).x * w / 2 + w / 2
+    const x = r.x < medio - 30 && izq >= 12 || der + a > w - 12 && izq >= 12 ? izq : der
+    panel.style.left = Math.round(THREE.MathUtils.clamp(x, 12, Math.max(12, w - a - 12))) + 'px'
+    panel.style.top = Math.round(THREE.MathUtils.clamp(r.y - l / 2, 52, Math.max(52, h - l - 12))) + 'px'
   }
+  // React Miami oculto se insinúa mientras se lo está mirando
+  const insinuar = () => { const v = !estado.miamiVisible && (abierto ?? encima)?.clave === 'miami'; if (v !== !!estado.insinuar) { estado.insinuar = v; alCambiar() } }
 
-  const grupos = {}
-  for (const [k, nombre] of Object.entries(ZONAS)) {
-    const g = grupos[k] = document.createElement('div'); g.className = 'zona'; g.dataset.clave = k; g.setAttribute('role', 'group'); g.setAttribute('aria-label', nombre)
-    // Con teclado: el foco abre la zona y la camiseta gira para mostrarla
-    g.addEventListener('focusin', e => { const k = g.dataset.clave; if (e.target.matches(':focus-visible') && activa?.clave !== k) { clave(k); mirar({ mangas: 'manga', miami: 'espalda', sponsor3: 'espalda', sponsor2: estado.version === 'frente' ? 'frente' : 'espalda' }[k] ?? 'frente') } })
-    g.addEventListener('focusout', e => { if (!g.contains(e.relatedTarget) && !sobreBoton) cerrar(300) })
-    g.addEventListener('pointerover', e => { if (e.target.closest('button')) { sobreBoton = true; clearTimeout(cierre) } })
-    g.addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('.zona button')) { sobreBoton = false; gracia = performance.now() + 350; cerrar(400) } })
-    // Scroll sobre los botones: un paso por gesto, sin saltearse opciones con el trackpad
-    let suma = 0, ultimo = 0, libre = 0
-    g.addEventListener('wheel', e => {
-      e.preventDefault(); const t = e.timeStamp
-      if (t - ultimo > 500) suma = 0
-      ultimo = t; if (t < libre || !activa || activa.clave === 'miami' && !estado.miamiVisible) return
-      suma += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode === 1 ? 16 : 1)
-      if (Math.abs(suma) >= 40) { elegir(Math.sign(suma)); suma = 0; libre = t + 260 }
-    }, { passive: false })
-    raiz.append(g)
+  // --- Círculos: cada uno atado a los vértices de la tela que tiene debajo ---
+  const atar = (x, y) => {
+    const { uv, idx, wgt } = puntos, u = x / LADO, v = y / LADO; let mejor = 0, d = Infinity
+    for (let n = 0; n < uv.count; n++) { const q = (uv.getX(n) - u) ** 2 + (uv.getY(n) - v) ** 2; if (q < d) { d = q; mejor = n } }
+    return [0, 1].flatMap(k => [0, 1, 2, 3].map(c => [idx[k].getComponent(mejor, c) * 3, wgt[k].getComponent(mejor, c)]))
   }
-  function botones() {
-    if (!activa) return
-    const g = grupos[activa.clave], flechas = !(activa.clave === 'miami' && !estado.miamiVisible)
-    const lista = [...(flechas ? [['antes', 'Anterior', () => elegir(-1)], ['despues', 'Siguiente', () => elegir(1)]] : []), ...acciones()]
-    // se reusan los botones: así no se pierde el foco ni el cursor
-    const papel = i => ({ ver: 'ojo', tapar: 'ojo', sube: 'mover', baja: 'mover' }[i] ?? i), hay = lista.map(l => papel(l[0]))
-    for (const b of [...g.children]) if (!hay.includes(b.dataset.papel)) b.remove()
-    lista.forEach(([icono, nombre, hacer], i) => {
-      let b = g.children[i]
-      if (b?.dataset.papel !== hay[i]) { b = Object.assign(document.createElement('button'), { type: 'button' }); b.dataset.papel = hay[i]; g.insertBefore(b, g.children[i] ?? null) }
-      if (b.dataset.icono !== icono) { b.dataset.icono = icono; b.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${ICONOS[icono]}"/></svg>` }
-      b.setAttribute('aria-label', `${ZONAS[activa.clave]}: ${nombre.toLowerCase()}`); b.onclick = hacer
-    })
-  }
-
-  // --- Zonas ---
-  const clave = k => abrir(zonas.find(z => z.clave === k && enPantalla(z)) ?? zonas.find(z => z.clave === k))
-  function abrir(z) {
-    clearTimeout(cierre); if (!z || z === activa) return
-    const antes = activa; activa = z; pose = null
-    if (antes && antes.clave !== z.clave) grupos[antes.clave].classList.remove('abierta')
-    botones(); grupos[z.clave].classList.add('abierta'); insinuar(); refrescar()
-  }
-  function cerrar(espera = 0) {
-    clearTimeout(cierre)
-    cierre = setTimeout(() => {
-      if (!activa || sobreBoton) return
-      grupos[activa.clave].classList.remove('abierta'); activa = null; insinuar(); refrescar()
-    }, espera)
-  }
-  const insinuar = () => { const v = activa?.clave === 'miami' && !estado.miamiVisible; if (v !== !!estado.insinuar) { estado.insinuar = v; alCambiar() } }
-
-  // Cada zona se ata a la tela en una grilla de puntos: el vértice de la malla más cercano a cada uno en la plantilla
-  const NX = 5, NY = 4
   function ubicar() {
-    const hay = impresos(estado).map(i => i.clave); for (const k in grupos) grupos[k].hidden = !hay.includes(k) // sin lugar, tampoco con teclado
-    if (!puntos) return
-    const { uv, idx, wgt } = puntos
-    zonas = impresos(estado).map(({ clave, parte = 0, caja, zona }) => {
-      const { x, y, ancho, alto } = zona ?? caja
-      const nodos = []
-      for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-        const u = (x + (i / (NX - 1) - 0.5) * ancho) / LADO, v = (y + (j / (NY - 1) - 0.5) * alto) / LADO
-        let mejor = 0, d = Infinity
-        for (let n = 0; n < uv.count; n++) { const q = (uv.getX(n) - u) ** 2 + (uv.getY(n) - v) ** 2; if (q < d) { d = q; mejor = n } }
-        nodos.push([0, 1].flatMap(k => [0, 1, 2, 3].map(c => [idx[k].getComponent(mejor, c) * 3, wgt[k].getComponent(mejor, c)])))
+    const hay = new Set()
+    for (const { clave, parte, caja } of lugares(estado)) {
+      const id = clave + parte; hay.add(id); let c = circulos.get(id)
+      if (!c) {
+        const boton = nodo('button', 'circulo'); c = { clave, parte, boton, normal: new THREE.Vector3(), op: 0 }; circulos.set(id, c)
+        boton.dataset.clave = clave; boton.setAttribute('aria-haspopup', 'dialog'); boton.setAttribute('aria-expanded', false)
+        boton.onclick = e => abrir(c, e.detail === 0)
+        boton.onpointerenter = e => { if (e.pointerType === 'mouse') { encima = c; insinuar() } }
+        boton.onpointerleave = () => { if (encima === c) { encima = null; insinuar() } }
+        // Con teclado la camiseta gira para mostrarlo
+        boton.onfocus = () => { if (boton.matches(':focus-visible') && !(c.op > 0.6)) mirar(clave === 'base' && parte || LADO_DE[clave] === 'espalda' ? 'espalda' : clave === 'mangas' ? (parte ? 'manga' : 'otra') : 'frente') }
+        raiz.insertBefore(boton, panel)
       }
-      return { clave, parte, nodos, uv: [(x - ancho / 2) / LADO, (y - alto / 2) / LADO, (x + ancho / 2) / LADO, (y + alto / 2) / LADO] }
-    })
-    if (activa) activa = zonas.find(z => z.clave === activa.clave && z.parte === activa.parte) ?? zonas.find(z => z.clave === activa.clave)
+      c.boton.setAttribute('aria-label', titulo(estado, clave)); c.boton.hidden = false
+      const firma = [caja.x, caja.y, caja.ancho, caja.alto].join()
+      if (puntos && c.firma !== firma) {
+        c.firma = firma; const { x, y, ancho, alto } = caja, R = 110
+        c.nodos = [-R, 0, R].flatMap(j => [-R, 0, R].map(i => atar(x + i, y + j))); c.bordes = [atar(x - ancho / 2, y), atar(x + ancho / 2, y)]
+        c.uv = [(x - ancho / 2) / LADO, (y - alto / 2) / LADO, (x + ancho / 2) / LADO, (y + alto / 2) / LADO]; c.op = -1
+      }
+    }
+    for (const [id, c] of circulos) if (!hay.has(id)) { c.boton.hidden = true; c.r = null; if (encima === c) encima = null }
+    if (abierto?.boton.hidden) { // sus lugares se unieron en uno: sigue abierto ahí
+      const c = circulos.get(abierto.clave + 0); marcar(abierto, false); if (hay.has(abierto.clave + 0)) marcar(abierto = c, true); else { abierto = null; panel.hidden = true }
+    }
   }
 
-  // Dónde se ve una zona ahora: caja en pantalla, o null si mira para otro lado
-  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), ojo = new THREE.Vector3()
-  function enPantalla(z) {
-    const pts = z.nodos.map(n => { p.set(0, 0, 0); for (const [i, w] of n) { p.x += tela.pos[i] * w; p.y += tela.pos[i + 1] * w; p.z += tela.pos[i + 2] * w } return p.clone() })
-    const [w, h] = tamano, r = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }; let vistos = 0
-    for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-      const q = pts[j * NX + i], i1 = Math.min(i, NX - 2), j1 = Math.min(j, NY - 2), o = pts[j1 * NX + i1]
-      a.subVectors(pts[j1 * NX + i1 + 1], o); b.subVectors(pts[(j1 + 1) * NX + i1], o); a.cross(b).normalize() // la v crece hacia abajo: la normal queda hacia adentro
-      if (-a.dot(ojo.subVectors(camera.position, q).normalize()) < 0.12) continue
-      p.copy(q).project(camera); const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h; vistos++
-      r.x0 = Math.min(r.x0, x); r.x1 = Math.max(r.x1, x); r.y0 = Math.min(r.y0, y); r.y1 = Math.max(r.y1, y)
-    }
-    return vistos >= pts.length * 0.4 ? r : null
-  }
-  const dentro = (r, x, y, mx, my) => r && x > r.x0 - mx && x < r.x1 + mx && y > r.y0 - my && y < r.y1 + my
-
-  // Lo llama main.js con cada movimiento del puntero sobre el lienzo
-  function apuntar(x, y, sobreTela) {
-    if (!tela || performance.now() < gracia) return // pasando de un botón a otro
-    let mejor = null, area = Infinity
-    if (sobreTela) for (const z of zonas) {
-      const r = enPantalla(z); if (!dentro(r, x, y, 8, 8)) continue
-      const s = (r.x1 - r.x0) * (r.y1 - r.y0); if (s < area) { area = s; mejor = z } // si se pisan, gana la más chica
-    }
-    if (mejor) return abrir(mejor)
-    // Camino hacia los botones: la zona sigue abierta en su franja
-    if (activa && pose && dentro(pose, x, y, 150, 14)) return clearTimeout(cierre)
-    if (activa) cerrar(200)
+  const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), n = new THREE.Vector3(), centro = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), ojo = new THREE.Vector3()
+  const en = (nodo, q) => { q.set(0, 0, 0); for (const [i, w] of nodo) { q.x += tela.pos[i] * w; q.y += tela.pos[i + 1] * w; q.z += tela.pos[i + 2] * w } return q }
+  // Apoyado en la tela: el círculo se achata según hacia dónde mira ese pedazo de camiseta
+  function apoyar(c, dt) {
+    const [w, h] = tamano, q = c.nodos
+    a.set(0, 0, 0); b.set(0, 0, 0); centro.set(0, 0, 0)
+    for (let k = 0; k < 3; k++) { a.add(en(q[k * 3 + 2], p)).sub(en(q[k * 3], p)); b.add(en(q[6 + k], p)).sub(en(q[k], p)) }
+    for (const m of q) centro.addScaledVector(en(m, p), 1 / 9)
+    n.crossVectors(a, b).normalize().negate() // la v crece hacia abajo: la normal queda hacia adentro
+    if (c.op < 0) c.normal.copy(n); else c.normal.lerp(n, 1 - Math.exp(-dt * 14)).normalize()
+    const cara = c.normal.dot(ojo.subVectors(camera.position, centro).normalize()), op = THREE.MathUtils.smoothstep(cara, 0.3, 0.55)
+    t1.crossVectors(ojo.set(0, 1, 0), c.normal); if (t1.lengthSq() < 1e-4) t1.set(1, 0, 0); t1.normalize(); t2.crossVectors(c.normal, t1)
+    const lado = i => (en(c.bordes[i], p).project(camera).x + 1) / 2 * w, l = lado(0), r = lado(1)
+    p.copy(centro).project(camera); const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h
+    c.r = { x, y, x0: Math.min(l, r), x1: Math.max(l, r) }
+    const f = v => (v * escala).toFixed(3), s = c.boton.style, m = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) matrix(${f(t1.x)},${f(-t1.y)},${f(-t2.x)},${f(t2.y)},0,0)`
+    if (c.m !== m) s.transform = c.m = m
+    if (Math.abs(op - c.op) > 0.004 || op === 0 && c.op !== 0 || op === 1 && c.op !== 1) { c.op = op; s.opacity = op; s.pointerEvents = op > 0.3 ? 'auto' : 'none'; if (op <= 0.3 && encima === c) { encima = null; insinuar() } }
   }
 
   // Antes de cada cuadro
   let encendido = 0
   function cuadro(dt) {
-    encendido += ((activa ? 1 : 0) - encendido) * (1 - Math.exp(-dt * 12)); brillo.uZona.value.w = encendido < 0.003 ? 0 : encendido
-    if (activa) { const [x0, y0, x1, y1] = activa.uv; brillo.uCaja.value.set(x0, y0, x1, y1) }
-    if (!activa || !tela) return
-    const fijo = (sobreBoton || performance.now() < gracia) && pose // con el cursor en un botón, los botones no se mueven
-    let r = enPantalla(activa)
-    if (!r && !fijo) { // se fue de la vista: puede ser que ahora se vea la otra manga
-      const otra = zonas.find(z => z.clave === activa.clave && enPantalla(z))
-      if (otra) { activa = otra; r = enPantalla(otra); pose = null }
-      else { if (pose && !grupos[activa.clave].matches(':focus-within')) cerrar(0); return }
-    }
-    if (!pose) pose = r; else if (!fijo) for (const k in r) pose[k] += (r[k] - pose[k]) * (1 - Math.exp(-dt * 14))
-    const g = grupos[activa.clave], solo = g.children.length < 2, [w, h] = tamano, n = g.children.length, y = THREE.MathUtils.clamp((pose.y0 + pose.y1) / 2, 24, h - 24)
-    ;[...g.children].forEach((c, i) => {
-      if (fijo && c.style.transform) return
-      const x = solo ? (pose.x0 + pose.x1) / 2 : i === 0 ? Math.max(24, pose.x0 - 30) : Math.min(w - 24 - (n - 1 - i) * 40, pose.x1 + 30 + (i - 1) * 40)
-      c.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`
-    })
+    const z = encima ?? abierto; if (z?.uv) brillo.uCaja.value.set(...z.uv)
+    const antes = encendido; encendido += ((z ? 1 : 0) - encendido) * (1 - Math.exp(-dt * 12)); if (encendido < 0.003) encendido = 0
+    if (Math.abs(antes - encendido) > 1e-3 || !encendido && antes) refrescar()
+    brillo.uZona.value.w = encendido
+    if (!tela) return
+    escala = Math.min(1, alto * camera.zoom / 600) // con la camiseta chica en pantalla, se achican para no pisarse
+    for (const c of circulos.values()) if (!c.boton.hidden) apoyar(c, dt)
   }
-
-  // Para que el teclado encuentre los grupos aunque estén cerrados
-  for (const k in grupos) { activa = { clave: k }; botones() } activa = null; ubicar()
+  ubicar()
 
   return {
-    estado, apuntar, cuadro, cerrar: () => { if (!sobreBoton) cerrar(0) }, get activa() { return activa?.clave }, enPantalla: k => zonas.filter(z => z.clave === k).map(enPantalla).find(Boolean),
-    medir(w, h) { tamano = [w, h] },
+    estado, cuadro, cerrar: () => cerrar(false), get activa() { return (abierto ?? encima)?.clave }, circulo: (k, i = 0) => { const c = circulos.get(k + i); return c && !c.boton.hidden && { ...c.r, op: c.op } },
+    medir(w, h) { tamano = [w, h]; alto = h / 1.3; if (abierto) acomodar(abierto) },
     conectar(t, geometria) {
       tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()
-      precargar([SPONSORS, C.miami, C.escudos, C.mangas].flat().map(o => o.imagen))
+      precargar([SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso]).filter(Boolean))
     },
   }
 }
