@@ -1,5 +1,6 @@
 export const CONFIG = {
   modelo: './models/camiseta.glb', // se genera con scripts/exportar.py
+  vivos: ['./models/vivos-2.glb'], // otros vivos para la misma camiseta (scripts/vivos.py)
   texturas: './disenos/miami/',    // se generan con scripts/texturas.py
   ajustes: true,                   // panel de valores; false = lo saca de la página
   editor: true,

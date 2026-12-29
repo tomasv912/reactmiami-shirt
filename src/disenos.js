@@ -15,13 +15,16 @@ const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PA
 const REACT = { 'react-1': caja(234.4, 641.5, 485, 236.1), 'react-2': caja(196.9, 633.2, 563.7, 173.1), 'react-3': caja(243.2, 644.1, 474.6, 209.4) }
 const ATRAS_ARRIBA = { databricks: caja(1197.9, 227, 360, 57), 'databricks-texto': caja(1197.9, 221, 360, 70), neon: caja(1254.9, 229, 246, 69) }
 const ATRAS_ABAJO = { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto': caja(1197.9, 985, 360, 70), neon: caja(1254.9, 993, 246, 69) }
+const VIVOS = ['relieve', 'relieve_mangas']
 
 export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
   // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base.
+  // `vivos`: qué tubitos lleva el modelo. Los de la camiseta original o los de CONFIG.vivos, por nombre de archivo.
   bases: [
-    { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' } },
-    { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' } },
+    { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' }, vivos: VIVOS },
+    { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' }, vivos: VIVOS },
+    { id: 'base-3', nombre: 'Base 3', imagen: D + 'base-3.webp', impreso: D + 'base-3-impreso.png', acabado: 'mate', dorsal: { borde: '#ffd563', simbolo: '#fa9a01' }, vivos: ['vivos-2'] },
   ],
 
   // Medidas de la sección "Location" de Figma: caja(x, y, ancho, alto) tal como figura en el frame de 2048.

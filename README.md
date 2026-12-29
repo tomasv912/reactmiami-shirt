@@ -22,6 +22,14 @@ python scripts/exportar.py Miami-Shirt.blend models/camiseta.glb
 python scripts/texturas.py Miami-Shirt.blend disenos/miami
 ```
 
+Si otra versión de la camiseta solo cambia los vivos (los tubitos), se saca esa pieza sola y se reutiliza todo lo demás:
+
+```bash
+python scripts/vivos.py Miami-Shirtv2.blend Relieve models/camiseta.glb models/vivos-2.glb
+```
+
+El archivo se suma a `vivos` en `src/config.js` y cada base dice cuáles lleva (`vivos` en `src/disenos.js`).
+
 Se exportan las mallas visibles con modificador Armature. La más grande es la camiseta; costuras, franjas y parche la acompañan. Los materiales se reconocen por nombre: `Remera_quads` (tela), `Stiff` (cuello y puños, y también define qué es rígido), `Sewing` (hilo) y `Tag` (parche). De los pesos del rig sale la soltura: `raiz` queda sujeta y cada hueso más abajo en la cadena cae más suelto; los que empiezan con `manga` son mangas.
 
 ## Archivos

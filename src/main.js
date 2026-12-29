@@ -187,13 +187,15 @@ const bordados = new Map(), cargarBordado = url => {
   })).catch(e => { bordados.delete(url); throw e }))
   return bordados.get(url)
 }
+// Cada base lleva sus vivos: cambian junto con el diseño
+const vivos = [], mostrarVivos = () => { const si = CATALOGO.bases.find(b => b.id === estado.base).vivos; for (const [rol, malla] of vivos) malla.visible = si.includes(rol) }
 const componer = () => {
   const b = bordado(estado), texturas = cargarBordado(b.url)
   return capas.componer(async () => (await Promise.all([armarCapas(capas, estado), texturas]))[0], CATALOGO.acabados).then(async listo => {
     if (listo) { [fino.uBordadoC.value, fino.uBordadoN.value] = await texturas; fino.uBordado.value.set(...b.caja) }
     return listo
   })
-  .then(listo => { refrescar(); if (listo && tela) say('') }, err => { console.error(err); say(err.message) })
+  .then(listo => { if (listo) mostrarVivos(); refrescar(); if (listo && tela) say('') }, err => { console.error(err); say(err.message) })
 }
 if (CONFIG.editor) editor = crearEditor($('editor'), {
   camera, canvas, brillo: fino, refrescar, alCambiar: () => componer(),
@@ -206,7 +208,8 @@ else $('editor').remove()
 // ---------- Arranque ----------
 try {
   const compuesta = componer()
-  const gltf = await new GLTFLoader().loadAsync(CONFIG.modelo, e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`))
+  const [gltf, ...otros] = await Promise.all([new GLTFLoader().loadAsync(CONFIG.modelo, e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`)), ...CONFIG.vivos.map(u => new GLTFLoader().loadAsync(u))])
+  for (const o of otros) gltf.scene.add(...o.scene.children)
   gltf.scene.updateMatrixWorld(true)
   let proxy = null, datos = {}; const mallas = []
   gltf.scene.traverse(o => { if (o.userData.escena) { proxy = o; datos = JSON.parse(o.userData.escena); addLights(datos.luces) } })
@@ -234,7 +237,9 @@ try {
     else { vestir(m, capas, CATALOGO, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
     if (rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(tela, o.geometry)
     const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; scene.add(malla)
+    if (CATALOGO.bases.some(b => b.vivos.includes(rol))) vivos.push([rol, malla])
   }
+  mostrarVivos()
   aplicar(); await Promise.all([compuesta, estudio]); resize()
   await renderer.compileAsync(scene, camera)
   if ($('estado').textContent.startsWith('Cargando')) say('')
