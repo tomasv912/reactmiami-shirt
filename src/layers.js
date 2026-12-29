@@ -86,13 +86,14 @@ export class Capas {
 
 // Suma color compuesto, tejido e impresos. `tipo`: 'tela', 'stiff' (cuello y puños) o 'hilo'.
 // Devuelve los uniforms para poder ajustarlos en vivo.
-export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo, mapa, valores, renderer) {
+export const repetida = (url, renderer, flipY = false) => { const t = new THREE.TextureLoader().load(url, () => renderer.userData.pintar?.()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flipY; t.anisotropy = 8; return t }
+
+export function vestir(material, capas, tipo, mapa, valores, renderer) {
   const antes = material.onBeforeCompile, clave = material.customProgramCacheKey()
-  const cargar = (url, flipY = false) => { const t = new THREE.TextureLoader().load(url, () => renderer.userData.pintar?.()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flipY; t.anisotropy = 8; return t }
   const uniforms = {
     uColor: { value: capas.color.texture }, uImpreso: { value: capas.material.texture },
     ...valores,
-    ...(tipo === 'tela' ? { uTejidoN: { value: cargar(tela.normal) }, uTejidoR: { value: cargar(tela.roughness) }, uArrugas: { value: cargar(arrugas.normal) } } : { uMapa: { value: cargar(mapa, true) } }),
+    ...(tipo === 'tela' ? {} : { uMapa: { value: repetida(mapa, renderer, true) } }), // las texturas de la tela vienen en `valores`: se cambian en vivo
   }
   const uvPlantilla = tipo === 'hilo' ? 'uv1' : 'uv' // el hilo trae dos UV: puntada y plantilla
   material.onBeforeCompile = (s, r) => {
@@ -102,7 +103,7 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x)${tipo === 'stiff' ? ' * 10.0' : ''};`)
     s.fragmentShader = s.fragmentShader.replace('? 1.0 : 0.22;', '? 1.0 : 0.22 + uFino.z * 0.95;') // y con más luz
       .replace('#include <common>', `#include <common>
-      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino;
+      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino; uniform vec4 uRaso; uniform vec2 uRayas; // uRaso: rugosidad, metal, celdas, fuerza de las líneas
       uniform vec4 uCaja, uZona, uBordado; uniform sampler2D uBordadoC, uBordadoN; // uBordado: lugar del escudo.
       // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
       // Inclina la normal según una textura con coordenadas q (la v de la textura crece hacia arriba en q)
@@ -117,7 +118,7 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
         diffuseColor.rgb = mix(pow((pintura + 0.055) / 1.055, vec3(2.4)), pintura / 12.92, lessThanEqual(pintura, vec3(0.04045)));
         ${tipo === 'tela' ? `vec3 impreso = gl_FrontFacing ? texture2D(uImpreso, vPlantilla).rgb : vec3(0.0);
         // La trama se apaga cuando cada punto ocupa menos de unos 3 píxeles: evita el moiré
-        vec2 paso = fwidth(vPlantilla) * uTela.x * ${tela.celdas.toFixed(1)};
+        vec2 paso = fwidth(vPlantilla) * uTela.x * uRaso.z;
         vec2 qb = (vPlantilla - uBordado.xy) / max(uBordado.zw - uBordado.xy, 1e-5), dbx = dFdx(qb), dby = dFdy(qb);
         vec4 hilos = vec4(0.0); vec3 relieve = vec3(0.5, 0.5, 0.0);
         if (gl_FrontFacing && all(greaterThan(qb, vec2(0.0))) && all(lessThan(qb, vec2(1.0)))) {
@@ -125,14 +126,26 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
           diffuseColor.rgb = mix(diffuseColor.rgb, hilos.rgb, hilos.a);
         }
         float cosido = relieve.z;
-        float trama = (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));` : `vec3 fino = texture2D(uMapa, vFino).rgb;`}
+        float trama = (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));
+        // Pares de líneas tejidas. linea: el hilo que sobresale, entre: la banda del medio, ladera: hacia dónde se inclina
+        float linea = 0.0, entre = 0.0, ladera = 0.0;
+        if (uRaso.w > 0.0 && gl_FrontFacing && vPlantilla.y > 0.045) {
+          float d = abs(fract(vPlantilla.x * uRayas.x + uRayas.y) - 0.5), lado = sign(fract(vPlantilla.x * uRayas.x + uRayas.y) - 0.5);
+          float w = max(fwidth(vPlantilla.x) * uRayas.x, 1e-5), medio = 0.012, a = (d - 0.095) * lado;
+          linea = clamp((medio - abs(d - 0.095)) / w + 0.5, 0.0, 1.0) * min(1.0, medio * 2.0 / w); // más fina que un píxel: se atenúa, no titila
+          entre = clamp((0.095 - d) / w + 0.5, 0.0, 1.0);
+          float libre = uRaso.w * (1.0 - cosido) * (1.0 - impreso.r); linea *= libre; entre *= libre;
+          ladera = linea * clamp(a / medio, -1.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), min(linea * 0.24, 0.5));
+        }` : `vec3 fino = texture2D(uMapa, vFino).rgb;`}
         ${tipo === 'hilo' ? 'diffuseColor.rgb = max(diffuseColor.rgb - 0.18, 0.0); diffuseColor.a = fino.b; if (fino.b < 0.01) discard;' : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + {
-        tela: 'roughnessFactor = clamp(roughnessFactor * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0)), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g; roughnessFactor = mix(roughnessFactor, 0.5, cosido);',
+        tela: 'roughnessFactor = clamp(roughnessFactor * uRaso.x * (1.0 - min(linea * 0.35 + entre * 0.16, 0.8)) * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0) * trama), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g; roughnessFactor = mix(roughnessFactor, 0.5, cosido);',
         stiff: 'roughnessFactor = fino.b;', hilo: 'roughnessFactor = uFino.y;' }[tipo])
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (tipo === 'tela' ? `if (gl_FrontFacing) {
-          vec2 n = (texture2D(uTejidoN, vPlantilla * uTela.x).xy * 2.0 - 1.0) * uTela.y * trama;
-          n += (texture2D(uArrugas, vPlantilla * uArr.x).xy * 2.0 - 1.0) * (uArr.y + uArr.z * clamp(vPliegue, 0.0, 1.0));
+          vec2 n = (texture2D(uTejidoN, vPlantilla * uTela.x).xy * 2.0 - 1.0) * uTela.y * trama * (1.0 - min(linea, 1.0));
+          n += (texture2D(uArrugas, vPlantilla * uArr.x).xy * 2.0 - 1.0) * (uArr.y + uArr.z * clamp(vPliegue, 0.0, 1.0)) * (1.0 - impreso.r * min(uRaso.y * 8.0, 1.0)); // el vinilo alisa el satinado
+          n.x += ladera * 0.3;
           const float e = 1.25 / 2048.0; // borde del impreso: pendiente de su cobertura
           n -= vec2(texture2D(uImpreso, vPlantilla + vec2(e, 0.0)).r - texture2D(uImpreso, vPlantilla - vec2(e, 0.0)).r,
                     texture2D(uImpreso, vPlantilla - vec2(0.0, e)).r - texture2D(uImpreso, vPlantilla + vec2(0.0, e)).r) * 0.45 * uTela.w * (1.0 - hilos.a);
@@ -147,7 +160,7 @@ export function vestir(material, capas, { tela, arrugas, tramaEnImpreso }, tipo,
         vec2 cerca = smoothstep(uCaja.xy - 0.006, uCaja.xy, vPlantilla) * (1.0 - smoothstep(uCaja.zw, uCaja.zw + 0.006, vPlantilla));
         totalEmissiveRadiance += vec3(luz * (impreso.r * 1.1 + halo * 0.45) + uZona.w * cerca.x * cerca.y * (impreso.r * 0.16 + halo * 0.12));
       }`)
-    if (tipo === 'tela') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = metalnessFactor * (1.0 - impreso.r) + impreso.b;')
+    if (tipo === 'tela') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, uRaso.y * (1.0 - cosido)) * (1.0 - impreso.r) + impreso.b;')
   }
   material.customProgramCacheKey = () => clave + 'capas' + tipo
   return material

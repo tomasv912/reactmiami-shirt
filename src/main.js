@@ -4,7 +4,7 @@ import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
 import { CONFIG } from './config.js'
 import { drape } from './cloth.js'
 import { Tela } from './tela.js'
-import { Capas, vestir } from './layers.js'
+import { Capas, vestir, repetida } from './layers.js'
 import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
 import { crearEditor, armarCapas, inicial, bordado } from './editor.js'
@@ -65,16 +65,22 @@ function addLights(list) {
 }
 
 // ---------- Valores del panel ----------
-const fino = { uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
+const fino = { uTejidoN: { value: null }, uTejidoR: { value: null }, uArrugas: { value: null }, uRaso: { value: new THREE.Vector4() }, uRayas: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
+const telas = new Map(), texturasDe = id => { // se cargan recién cuando se usan
+  const t = CATALOGO.telas[id]; if (!telas.has(id)) telas.set(id, [t.normal, t.roughness, t.arrugas.normal].map(u => repetida(u, renderer)))
+  return telas.get(id)
+}
 function aplicar(grupo) {
   if (!grupo || grupo === 'luz') {
     areas.forEach(f => f()); ambienteViejo = true
     renderer.toneMapping = V.luz.tono === 'agx' ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 2 ** V.luz.exposicion
   }
   if (!grupo || grupo === 'material') {
-    const m = V.material
-    fino.uTela.value.set(CATALOGO.tela.repeticion, m.trama, CATALOGO.tramaEnImpreso, m.vinilo)
-    fino.uArr.value.set(CATALOGO.arrugas.repeticion, CATALOGO.arrugas.reposo, m.arrugas); fino.uFino.value.set(m.cuello, m.hilo, m.interior)
+    const m = V.material, t = CATALOGO.telas[m.tela];
+    [fino.uTejidoN.value, fino.uTejidoR.value, fino.uArrugas.value] = texturasDe(m.tela)
+    fino.uRaso.value.set(t.rugosidad, t.metal, t.celdas, t.rayas ? m.rayas : 0); if (t.rayas) fino.uRayas.value.set(t.rayas.cantidad, t.rayas.corrimiento)
+    fino.uTela.value.set(t.repeticion, m.trama, CATALOGO.tramaEnImpreso, m.vinilo)
+    fino.uArr.value.set(t.arrugas.repeticion, t.arrugas.reposo, m.arrugas); fino.uFino.value.set(m.cuello, m.hilo, m.interior)
     for (const x of deTela) x.roughness = m.rugosidad
   }
   if (grupo === 'camara') resize()
@@ -232,9 +238,9 @@ try {
     if (nombre === 'Tag') {
       m.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'parche.png'), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); encima(8)
     } else if (nombre === 'Sewing') {
-      vestir(m, capas, CATALOGO, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
-    } else if (nombre === 'Stiff') vestir(m, capas, CATALOGO, 'stiff', CONFIG.texturas + 'stiff.png', fino, renderer)
-    else { vestir(m, capas, CATALOGO, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
+      vestir(m, capas, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
+    } else if (nombre === 'Stiff') vestir(m, capas, 'stiff', CONFIG.texturas + 'stiff.png', fino, renderer)
+    else { vestir(m, capas, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
     if (rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(tela, o.geometry)
     const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; scene.add(malla)
     if (CATALOGO.bases.some(b => b.vivos.includes(rol))) vivos.push([rol, malla])

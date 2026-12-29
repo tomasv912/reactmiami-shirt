@@ -93,12 +93,17 @@ export const CATALOGO = {
   },
   tramaEnImpreso: 0.12, // cuánta trama se nota debajo de un vinilo
 
-  // Tela. `repeticion` = veces que entra en el ancho de la plantilla, `celdas` = puntos de la trama por lado
-  // en la imagen.
-  tela: { normal: T + 'tejido-normal.png', roughness: T + 'tejido-roughness.jpg', celdas: 8, repeticion: 56 },
-
-  // Arrugas finas: `reposo` siempre visibles; las del movimiento se regulan en el panel
-  arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 },
+  // Telas. Se elige en Ajustes o en `material.tela`, en src/config.js. Las imágenes salen de scripts/tela.py.
+  // `repeticion` = veces que entra en el ancho de la plantilla (unos 125 cm), `celdas` = puntos o hilos de la trama por lado en la imagen.
+  // `arrugas`: las finas; `reposo` siempre visibles, las del movimiento se regulan en el panel.
+  // `rugosidad`: multiplica la del material (menos = más brillo). `metal`: cuánto se tiñe el brillo con el color de la tela.
+  // `rayas`: pares de líneas tejidas. Cuántos entran en la plantilla y el corrimiento, para que haya un par justo al centro del frente y de la espalda.
+  telas: {
+    raso: { normal: T + 'raso-normal.png', roughness: T + 'raso-roughness.jpg', celdas: 28, repeticion: 56, rugosidad: 0.68, metal: 0.1,
+      arrugas: { normal: T + 'raso-arrugas-normal.png', repeticion: 3, reposo: 0.09 }, rayas: { cantidad: 25.07, corrimiento: 0.631 } },
+    malla: { normal: T + 'tejido-normal.png', roughness: T + 'tejido-roughness.jpg', celdas: 8, repeticion: 56, rugosidad: 1, metal: 0,
+      arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 } },
+  },
 
   // Círculo de la base: en la panza y abajo en la espalda, donde nunca hay un impreso
   lugaresBase: [caja(80, 1030, 800, 60), caja(1021, 1205, 700, 60)],

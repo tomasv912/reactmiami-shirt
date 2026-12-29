@@ -26,3 +26,20 @@ alt = np.fft.ifft2(np.fft.fft2(alt) * np.exp(-(fr / 70) ** 2)).real
 gx, gy = (np.roll(alt, -1, 1) - np.roll(alt, 1, 1)) * 14, (np.roll(alt, -1, 0) - np.roll(alt, 1, 0)) * 14
 v = np.dstack([-gx, gy, np.ones_like(gx)]); v /= np.linalg.norm(v, axis=2, keepdims=True)
 Image.fromarray(((v * .5 + .5) * 255).round().astype(np.uint8)).save(OUT + 'arrugas-normal.png', optimize=True)
+
+# Satinado de los 90: sarga diagonal fina y arruguitas cortas de satén
+S = 512; yy, xx = np.mgrid[0:S, 0:S] / S; fase = 2 * np.pi * (14 * xx + 10 * yy)
+alt = np.cos(fase + .35 * np.sin(2 * np.pi * 28 * yy)) + .3 * np.cos(2 * np.pi * (28 * yy - 14 * xx))
+gx, gy = (np.roll(alt, -1, 1) - np.roll(alt, 1, 1)) * S / 28, (np.roll(alt, -1, 0) - np.roll(alt, 1, 0)) * S / 28
+v = np.dstack([-gx * .11, gy * .11, np.ones_like(gx)]); v /= np.linalg.norm(v, axis=2, keepdims=True)
+Image.fromarray(((v * .5 + .5) * 255).round().astype(np.uint8)).save(OUT + 'raso-normal.png', optimize=True)
+Image.fromarray(np.clip(225 - alt * 18, 0, 255).astype(np.uint8)).save(OUT + 'raso-roughness.jpg', quality=92)
+S = 1024; rng = np.random.default_rng(9); fy, fx = np.fft.fftfreq(S)[:, None] * S, np.fft.fftfreq(S)[None] * S; fr = np.hypot(fx, fy)
+def capa(peso): z = np.fft.ifft2(np.fft.fft2(rng.normal(size=(S, S))) * peso).real; return z / z.std()
+def cortas(largo, junto): a = fy * .97 + fx * .26; b = fx * .97 - fy * .26; return capa(np.exp(-((np.abs(a) - junto) / (junto * .45)) ** 2 - (b / largo) ** 2)) # casi horizontales
+zonas = np.clip(capa(np.exp(-(fr / 5) ** 2)) * .5 + .6, .1, 1.4)
+alt = (np.exp(-np.abs(cortas(26, 62)) * 1.8) + .5 * np.exp(-np.abs(cortas(45, 110)) * 1.8)) * zonas + .8 * capa(np.exp(-((fr - 5) / 3) ** 2))
+alt = np.fft.ifft2(np.fft.fft2(alt) * np.exp(-(fr / 150) ** 2)).real
+gx, gy = (np.roll(alt, -1, 1) - np.roll(alt, 1, 1)) * 4, (np.roll(alt, -1, 0) - np.roll(alt, 1, 0)) * 4
+v = np.dstack([-gx, gy, np.ones_like(gx)]); v /= np.linalg.norm(v, axis=2, keepdims=True)
+Image.fromarray(((v * .5 + .5) * 255).round().astype(np.uint8)).save(OUT + 'raso-arrugas-normal.png', optimize=True)
