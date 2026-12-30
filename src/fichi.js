@@ -1,5 +1,5 @@
 // Catálogo de la dirección B: una sola base con cinco opciones (componente "Bases v2" de Figma). Cada una trae sus sponsors en un lugar fijo.
-import { caja } from './disenos.js'
+import { caja, CATALOGO } from './disenos.js'
 const D = './disenos/fichi/'
 
 const REACT = { imagen: D + 'react.png', caja: caja(320.07, 735, 331.9, 122.8) } // los recortes traen 6 px de aire por lado
@@ -7,6 +7,9 @@ const ESCUDO = { imagen: D + 'escudo-miami26.png', bordado: D + 'escudo-miami26'
 const franja = (borde, tela, dibujo) => `linear-gradient(90deg,${borde} 25%,${tela} 25% 42%,${dibujo} 42% 58%,${tela} 58% 75%,${borde} 75%)` // el cuadradito es la franja del hombro
 
 export const FICHI = {
+  // Nombre y número: las formas y el lugar de la versión 3 de la dirección A, en dorado con doble contorno. `bordes`: [color, ancho en Figma], de afuera hacia adentro
+  version: CATALOGO.dorsales.find(d => d.id === '3'),
+  dorsal: { tinta: '#957724', bordes: { nombre: [['#990061', 4], ['#ffffff', 2]], numero: [['#990061', 10], ['#ffffff', 5]] } },
   modelos: [{ id: 'fichi', vivos: ['relieve', 'relieve_mangas'] }],
   // `muestra` y `nombre`: el cuadradito y el texto de la barra. `impresos`: vinilos, de abajo hacia arriba
   bases: [
@@ -16,5 +19,5 @@ export const FICHI = {
     { muestra: franja('#957724', '#990061', '#990061'), impresos: [{ imagen: D + 'databricks-4.png', caja: caja(355.58, 1623.11, 62.5, 314.5) }, { imagen: D + 'neon-4.png', caja: caja(1008.2, 1669.21, 82.5, 217.3) }] },
     { muestra: franja('#ffffff', '#990061', '#9ee7fd'), impresos: [{ imagen: D + 'databricks-5.png', caja: caja(322.04, 890.98, 171.7, 61.43) }, { imagen: D + 'neon-3.png', caja: caja(509.26, 890, 141.46, 61.43) }] },
   ].map((b, i) => ({ ...b, id: `fichi-${i + 1}`, modelo: 'fichi', nombre: `Base ${i + 1}`, imagen: `${D}base-${i + 1}.webp`, impresos: [REACT, ESCUDO, ...b.impresos], escudo: ESCUDO })),
-  inicial: { base: 'fichi-1' },
+  inicial: { base: 'fichi-1', nombre: CATALOGO.inicial.nombre, numero: CATALOGO.inicial.numero },
 }

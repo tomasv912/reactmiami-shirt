@@ -131,6 +131,7 @@ function vestirBase(e, id) {
 const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)' })[k]
 // Lo que ocupan el nombre y el número, para encontrarlos con el cursor
 const RENGLONES = Object.fromEntries([['nombre', 500, 64], ['numero', 460, C.dorsal.numero.alto]].map(([k, w, h]) => [k, { x: C.dorsal.x * 2, y: (C.dorsal[k].pie - h / 2) * 2, ancho: w * 2, alto: h * 2 }]))
+const LUGAR_DORSAL = { clave: 'dorsal', parte: 0, caja: unir(Object.values(RENGLONES)) }
 // Dónde va cada círculo. Lo que se elige junto lleva uno solo.
 function lugares(e) {
   const i = impresos(e), caja = k => i.filter(x => x.clave === k).map(x => x.zona ?? x.caja), dos = e.version === 'frente'
@@ -138,7 +139,7 @@ function lugares(e) {
   return Object.entries({
     mangas: caja('mangas'), pecho: e.pecho === 'vertical' ? [unir(pecho)] : pecho,
     sponsor: dos ? [unir([...caja('sponsor'), ...caja('sponsor2')])] : caja('sponsor'),
-    sponsor2: dos ? [] : caja('sponsor2'), sponsor3: caja('sponsor3'), miami: caja('miami'), dorsal: [unir(Object.values(RENGLONES))],
+    sponsor2: dos ? [] : caja('sponsor2'), sponsor3: caja('sponsor3'), miami: caja('miami'), dorsal: [LUGAR_DORSAL.caja],
   }).flatMap(([clave, l]) => l.map((caja, parte) => ({ clave, parte, caja })))
 }
 
@@ -146,17 +147,18 @@ function lugares(e) {
 const CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4m0-6.4L2.8 9.2"/></svg>'
 const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda', dorsal: 'espalda' }
 
-export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, precargar, refrescar }) {
-  const estado = leer(), circulos = new Map()
+// `fijo` (opcional): el estado de una dirección con los sponsors fijos. Ahí solo se escriben el nombre y el número.
+export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, precargar, refrescar, fijo: ajeno }) {
+  const estado = ajeno?.estado ?? leer(), sitios = () => ajeno ? [LUGAR_DORSAL] : lugares(estado), circulos = new Map()
   let visible = true, tela = null, puntos = null, abierto = null, encima = null, tamano = [1, 1], escala = 1, alto = 1
 
   // --- Panel ---
   const panel = nodo('div', 'opciones', raiz), cabeza = nodo('div', 'fila', panel), nombre = nodo('span', 'titulo', cabeza), cruz = nodo('button', 'cruz', cabeza), cuerpo = new Map()
-  panel.hidden = true; panel.setAttribute('role', 'dialog'); nombre.id = 'titulo-opciones'; panel.setAttribute('aria-labelledby', nombre.id)
+  panel.hidden = true; panel.setAttribute('role', 'dialog'); nombre.id = 'titulo-opciones' + (ajeno ? '-fijo' : ''); panel.setAttribute('aria-labelledby', nombre.id)
   cruz.innerHTML = CRUZ; cruz.setAttribute('aria-label', 'Close'); cruz.onclick = e => cerrar(e.detail === 0)
   addEventListener('keydown', e => { if (e.key === 'Escape' && abierto) cerrar(panel.contains(document.activeElement)) })
   function llenar() {
-    const l = filas(estado, abierto.clave); nombre.textContent = titulo(estado, abierto.clave)
+    const l = filas(estado, abierto.clave).slice(0, ajeno ? 2 : undefined); nombre.textContent = titulo(estado, abierto.clave)
     for (const [k, f] of cuerpo) if (!l.some(x => x[0] === k)) { f.fila.remove(); cuerpo.delete(k) }
     l.forEach(([k, opciones, actual, elegir], i) => {
       let f = cuerpo.get(k)
@@ -185,8 +187,8 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     })
   }
   function cambiar() {
-    normalizar(estado)
-    try { const { insinuar, ...g } = estado; localStorage.setItem(CLAVE, JSON.stringify(g)) } catch {}
+    if (ajeno) ajeno.guardar()
+    else try { normalizar(estado); const { insinuar, ...g } = estado; localStorage.setItem(CLAVE, JSON.stringify(g)) } catch {}
     ubicar(); if (abierto) llenar(); alCambiar()
   }
 
@@ -236,7 +238,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   }
   function ubicar() {
     const hay = new Set()
-    for (const { clave, parte, caja } of lugares(estado)) {
+    for (const { clave, parte, caja } of sitios()) {
       const id = clave + parte; hay.add(id); let c = circulos.get(id)
       if (!c) {
         const boton = nodo('button', 'circulo'); c = { clave, parte, boton, normal: new THREE.Vector3(), op: 0 }; circulos.set(id, c)
@@ -320,7 +322,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     medir(w, h) { tamano = [w, h]; alto = h / 1.3; if (abierto) acomodar(abierto) },
     conectar(t, geometria) {
       tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()
-      precargar([SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso, ...(o.imagenes ?? [])]).filter(Boolean))
+      if (!ajeno) precargar([SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso, ...(o.imagenes ?? [])]).filter(Boolean))
     },
   }
 }

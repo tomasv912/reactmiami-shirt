@@ -11,7 +11,7 @@ python3 -m http.server 8000
 Cada dirección de diseño es un paquete aparte, listado en `src/direcciones.js`: su modelo (`.glb`), su catálogo y sus texturas. Lo demás (tela, luz, materiales, capas) es compartido. Se eligen arriba; cada una recuerda lo último que se eligió en ella.
 
 - **A:** `src/disenos.js` y `disenos/miami/`. Se personaliza sobre la camiseta.
-- **B:** `src/fichi.js` y `disenos/fichi/`. Una sola base con cinco opciones ("Bases v2" de Figma), con los sponsors en un lugar fijo y sin parche.
+- **B:** `src/fichi.js` y `disenos/fichi/`. Una sola base con cinco opciones ("Bases v2" de Figma), con los sponsors en un lugar fijo y sin parche. El nombre y el número se escriben sobre la espalda: son las formas y el lugar de la versión 3 de A, con sus colores y contornos en `dorsal`.
 
 `?d=b` abre en esa dirección y `?solo=b` muestra esa sola, sin el selector.
 
@@ -71,5 +71,5 @@ Todo lo que el cliente puede elegir está en `src/disenos.js`. Las posiciones y 
 `disenos/miami/` tiene el diseño, el parche y el HDRI; `disenos/tela/`, las texturas de la tela y del rib de algodón del cuello, los puños, el triangulito y la franja del hombro (`scripts/tela.py`; el ancho de los canales es `RIB` en `src/layers.js` y su relieve, `cuello` en `src/config.js`). La plantilla se regenera con `scripts/plantilla.py` si cambian los UV.
 
 - `src/layers.js`: compone las capas en GPU y las suma al material.
-- `src/barra.js`: el selector de direcciones y la barra de bases y colores. `src/fijo.js`: las direcciones sin nada para personalizar.
+- `src/barra.js`: el selector de direcciones y la barra de bases y colores. `src/fijo.js`: las direcciones con los sponsors fijos.
 - `src/editor.js`: personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela, visible solo de frente; con el cursor encima, o al tocarlo, aparece su panel; con un clic o al cambiar algo queda fijo hasta cerrarlo (`filas` define qué se elige en cada uno, `lugares` dónde va cada círculo). La luz que recorre los impresos se regula en `brillo`, en `src/config.js`.

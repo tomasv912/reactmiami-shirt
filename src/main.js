@@ -117,7 +117,7 @@ function resize() {
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
   const distancia = Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z
   camera.position.set(vista.x, vista.y, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
-  camera.updateProjectionMatrix(); editor?.medir(w, h); refrescar()
+  camera.updateProjectionMatrix(); for (const d of DIRECCIONES) d.editor?.medir(w, h); refrescar()
 }
 const watchSize = new ResizeObserver(resize); watchSize.observe(canvas)
 
@@ -202,7 +202,7 @@ const bordados = new Map(), cargarBordado = url => {
 // Muestra la dirección activa. Cada modelo lleva sus vivos: cambian junto con el diseño
 const mostrar = () => {
   for (const d of DIRECCIONES) if (d.grupo) d.grupo.visible = d === activa
-  editor?.mostrar(!!activa.editable)
+  editor = activa.editor; for (const d of DIRECCIONES) d.editor?.mostrar(d === activa)
   if (!activa.grupo) return
   tela = activa.tela; half = activa.half
   const { bases, modelos } = activa.catalogo, { modelo, tubitos } = bases.find(b => b.id === activa.estado.base), si = modelos.find(m => m.id === modelo).vivos, h = parseInt((tubitos ?? '#000000').slice(1), 16)
@@ -220,15 +220,17 @@ if (CONFIG.editor) $('editor').addEventListener('wheel', e => { e.preventDefault
 else $('editor').remove()
 for (const d of DIRECCIONES) {
   if (sola && d !== sola) continue
-  if (!d.editable) { Object.assign(d, crearFijo(d, componer)); continue }
-  if (CONFIG.editor) editor = crearEditor($('editor'), {
-    camera, canvas, brillo: fino, refrescar, alCambiar: componer,
+  const fijo = d.editable ? null : crearFijo(d, componer)
+  if (CONFIG.editor) d.editor = crearEditor($('editor'), {
+    camera, canvas, brillo: fino, refrescar, fijo, alCambiar: componer,
     precargar: urls => capas.precargar(urls),
     mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1, otra: 1.1 }[lado] ?? 0) },
   })
-  const estado = editor?.estado ?? inicial()
-  Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), elegirBase: id => editor.elegirBase(id) })
+  if (fijo) { Object.assign(d, fijo); continue }
+  const estado = d.editor?.estado ?? inicial()
+  Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), elegirBase: id => d.editor.elegirBase(id) })
 }
+editor = activa.editor; for (const d of DIRECCIONES) d.editor?.mostrar(d === activa)
 const barra = CONFIG.editor ? crearBarra($('editor'), { direcciones: sola ? [sola] : DIRECCIONES, alElegir: (d, id) => d.elegirBase(id), alCambiar: d => cambiarA(d) }) : null
 barra?.mostrar(activa); barra?.marcar(activa.id)
 
@@ -262,7 +264,7 @@ const cargar = d => d.lista ??= (async () => {
       vestir(m, capas, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
     } else if (nombre === 'Stiff' && rol !== 'sleeves') vestir(m, capas, 'stiff', null, fino, renderer)
     else { vestir(m, capas, 'tela', null, fino, renderer, rol === 'sleeves'); m.roughness = V.material.rugosidad; deTela.push(m); if (rol !== 'camiseta') encima(2) } // la franja del hombro va en rib, con lo impreso encima
-    if (d.editable && rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(suya, o.geometry)
+    if (rol === 'camiseta' && nombre === 'Remera_quads') d.editor?.conectar(suya, o.geometry)
     const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; grupo.add(malla)
     if (d.catalogo.modelos.some(m => m.vivos.includes(rol))) vivos.push([rol, malla])
   }
@@ -297,7 +299,7 @@ async function cambiarA(d) {
       try { localStorage.setItem(ULTIMA, activa.id) } catch {}
     }
   } catch (e) { console.error(e); pedida = activa; say('No se pudo cargar esta dirección'); setTimeout(say, 3000, '') }
-  girando = false; cambiando = false; barra?.marcar(activa.id); barra?.mostrar(activa); editor?.mostrar(!!activa.editable)
+  girando = false; cambiando = false; barra?.marcar(activa.id); barra?.mostrar(activa); editor?.mostrar(true)
 }
 
 // ---------- Arranque ----------
@@ -344,6 +346,6 @@ try {
   // Con la primera ya en pantalla, la otra se va preparando: al elegirla entra enseguida
   if (!sola && CONFIG.editor) setTimeout(() => { for (const d of DIRECCIONES) if (d !== activa) cargar(d).catch(() => {}) }, 1500)
   // Para pruebas: avance exacto, sin depender del reloj
-  if (LOCAL) window.__app = { editor, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, DIRECCIONES, cambiarA, giro, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
+  if (LOCAL) window.__app = { get editor() { return editor }, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, DIRECCIONES, cambiarA, giro, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
     async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }
 } catch (err) { console.error(err); say('No se pudo cargar la camiseta') }
