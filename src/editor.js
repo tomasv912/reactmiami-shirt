@@ -196,21 +196,38 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
   // --- Barra de abajo: el modelo y sus colores ---
   const barra = nodo('div', 'barra', raiz), modelo = nodo('div', 'modelo', barra), colores = nodo('div', 'colores', barra)
   barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Base'); colores.setAttribute('role', 'group'); colores.setAttribute('aria-label', 'Color')
-  const anterior = nodo('button', '', modelo), cual = nodo('span', '', modelo), siguiente = nodo('button', 'despues', modelo)
-  anterior.innerHTML = siguiente.innerHTML = FLECHA; anterior.setAttribute('aria-label', 'Previous base'); siguiente.setAttribute('aria-label', 'Next base'); cual.setAttribute('aria-live', 'polite')
-  const elegirBase = id => { if (id !== estado.base) { vestirBase(estado, id); cambiar(); pintarBarra() } }
+  const anterior = nodo('button', '', modelo), leido = nodo('span', 'leido', modelo), cual = nodo('span', 'cual', modelo), siguiente = nodo('button', 'despues', modelo)
+  anterior.innerHTML = siguiente.innerHTML = FLECHA; anterior.setAttribute('aria-label', 'Previous base'); siguiente.setAttribute('aria-label', 'Next base'); leido.setAttribute('aria-live', 'polite'); cual.setAttribute('aria-hidden', true)
+  const elegirBase = (id, d) => { if (id !== estado.base) { vestirBase(estado, id); cambiar(); pintarBarra(d) } }
+  // Al cambiar de modelo rota el número y los colores entran de a uno, del lado de la flecha
+  const calmo = matchMedia('(prefers-reduced-motion: reduce)'), CURVA = 'cubic-bezier(.2,.8,.2,1)'
+  const letras = t => { const g = nodo('span', ''); for (const c of t) nodo('i', '', g).textContent = c; return g }
+  function rotulo(t, d) {
+    const antes = cual.lastChild, ahora = letras(t); leido.textContent = t
+    if (!d || !antes || calmo.matches) { cual.replaceChildren(ahora); return }
+    antes.className = 'sale'; cual.replaceChildren(antes, ahora)
+    ;[...ahora.children].forEach((n, i) => {
+      const v = antes.children[i]; if (v?.textContent === n.textContent) { v.style.visibility = 'hidden'; return } // lo que no cambia, quieto
+      v?.animate({ opacity: [1, 0], transform: ['none', `translateX(${-d * 8}px)`] }, { duration: 160, easing: 'ease-in', fill: 'both' })
+      n.animate({ opacity: [0, 1], transform: [`translateX(${d * 10}px)`, 'none'] }, { duration: 380, delay: 90, easing: CURVA, fill: 'backwards' })
+    })
+    const l = [...colores.children].filter(n => !n.hidden); if (d < 0) l.reverse()
+    l.forEach((n, i) => { n.getAnimations().forEach(a => a.cancel()); n.animate([{ opacity: 0, transform: `translateX(${d * 10}px) scale(.6)` }, {}], { duration: 400, delay: 50 + i * 60, easing: CURVA, fill: 'backwards' }) })
+    setTimeout(() => antes.remove(), 260)
+  }
   const pasarModelo = d => () => { // el mismo color si ese modelo lo tiene; si no, el primero
     const b = de(C.bases, estado.base), n = C.modelos.length, m = C.modelos[(C.modelos.findIndex(x => x.id === b.modelo) + d + n) % n], l = C.bases.filter(x => x.modelo === m.id)
-    elegirBase((l.find(x => x.color === b.color) ?? l[0]).id)
+    elegirBase((l.find(x => x.color === b.color) ?? l[0]).id, d)
   }
   anterior.onclick = pasarModelo(-1); siguiente.onclick = pasarModelo(1)
-  function pintarBarra() {
-    const b = de(C.bases, estado.base), l = C.bases.filter(x => x.modelo === b.modelo); cual.textContent = de(C.modelos, b.modelo).nombre
+  function pintarBarra(d) {
+    const b = de(C.bases, estado.base), l = C.bases.filter(x => x.modelo === b.modelo)
     while (colores.children.length < l.length) nodo('button', '', colores)
     ;[...colores.children].forEach((n, i) => { // se reusan: el foco no se pierde
       n.hidden = !l[i]; if (!l[i]) return
       n.style.setProperty('--muestra', l[i].muestra); n.setAttribute('aria-label', l[i].nombre); n.setAttribute('aria-pressed', l[i] === b); n.onclick = () => elegirBase(l[i].id)
     })
+    const t = de(C.modelos, b.modelo).nombre; if (t !== leido.textContent) rotulo(t, d)
   }
   pintarBarra()
 
@@ -247,7 +264,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     const der = Math.max(r.x1, r.x + 24) + 20, izq = Math.min(r.x0, r.x - 24) - 20 - a, medio = p.set(0, 0, 0).project(camera).x * w / 2 + w / 2
     const x = r.x < medio - 30 && izq >= 12 || der + a > w - 12 && izq >= 12 ? izq : der
     panel.style.left = Math.round(THREE.MathUtils.clamp(x, 12, Math.max(12, w - a - 12))) + 'px'
-    panel.style.top = Math.round(THREE.MathUtils.clamp(r.y - l / 2, 52, Math.max(52, h - l - 76))) + 'px'
+    panel.style.top = Math.round(THREE.MathUtils.clamp(r.y - l / 2, 52, Math.max(52, h - l - 88))) + 'px'
   }
   // React Miami oculto se insinúa mientras se lo está mirando
   const insinuar = () => { const v = !estado.miamiVisible && (abierto ?? encima)?.clave === 'miami'; if (v !== !!estado.insinuar) { estado.insinuar = v; alCambiar() } }

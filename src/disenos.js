@@ -13,7 +13,7 @@ const SOLO = { // un solo sponsor adelante
 const PATRON = [caja(326, 1328, 128.5, 647), caja(988, 1328, 128.5, 647)], LOGO = [caja(260, 1424.4, 260.7, 454.1), caja(921.3, 1424.4, 260.7, 454.2)]
 const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PALMERAS = [caja(271.2, 1424.4, 219, 454.1), caja(932.6, 1424.4, 219, 454.2)]
 // React Miami como principal: siempre al medio, adelante
-const REACT = { 'react-1': caja(234.4, 641.5, 485, 236.1), 'react-2': caja(196.9, 633.2, 563.7, 173.1), 'react-3': caja(243.2, 644.1, 474.6, 209.4) }
+const REACT = { 'react-1': caja(232.8, 640.3, 488.1, 239.2), 'react-2': caja(195, 631.3, 567.5, 177), 'react-3': caja(241.6, 642.1, 478.7, 213.5) }
 const ATRAS_ARRIBA = { databricks: caja(1197.9, 227, 360, 57), 'databricks-texto': caja(1197.9, 221, 360, 70), neon: caja(1254.9, 229, 246, 69) }
 const ATRAS_ABAJO = { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto': caja(1197.9, 985, 360, 70), neon: caja(1254.9, 993, 246, 69) }
 
