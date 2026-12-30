@@ -20,6 +20,7 @@ function normalizar(e) {
 function leer() {
   try { // lo guardado puede ser de un catálogo viejo
     const g = { ...C.inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }
+    g.base = C.basesViejas[g.base] ?? g.base
     const vale = C.versiones[g.version] && [['base', C.bases], ['sponsor', SPONSORS], ['sponsor2', C.sponsors], ['sponsor3', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami], ['dorsal', C.dorsales]].every(([k, l]) => de(l, g[k]))
     g.nombre = limpiar.nombre(g.nombre); g.numero = limpiar.numero(g.numero)
     // Databricks y Neon, siempre los dos
@@ -31,13 +32,13 @@ function leer() {
 
 // Lo impreso en este momento: clave de la zona, imagen y caja en la plantilla
 function impresos(e) {
-  const v = C.versiones[e.version], p = de(C.pechos, e.pecho), m = de(C.mangas, e.mangas), enNegro = o => !!de(C.bases, e.base).cremaEnNegro && !o?.fija
+  const v = C.versiones[e.version], p = de(C.pechos, e.pecho), m = de(C.mangas, e.mangas), negro = de(C.bases, e.base).cremaEnNegro, enNegro = (caja, o) => !!negro && (negro === true || caja.y < negro) && !o?.fija
   return [
     ...m.cajas.map((caja, i) => ({ clave: 'mangas', parte: i, imagen: m.imagen, tinte: m.tinte, caja, zona: { ...caja, ancho: m.ancho ?? caja.ancho, alto: m.alto ?? caja.alto } })), // sin el margen vacío del componente
-    { clave: 'pecho', imagen: C.marca, caja: p.marca, enNegro: enNegro() },
+    { clave: 'pecho', imagen: C.marca, caja: p.marca, enNegro: enNegro(p.marca) },
     { clave: 'escudo', imagen: de(C.escudos, e.escudo).imagen, caja: p.escudo },
-    ...TRES.filter(l => v[l]).map(l => ({ clave: l, imagen: de(SPONSORS, e[l]).imagen, caja: v[l][e[l]], enNegro: enNegro(de(SPONSORS, e[l])) })),
-    ...(v.miami.length ? [{ clave: 'miami', imagen: de(C.miami, e.miami).imagen, caja: v.miami[e.miamiLugar], oculto: !e.miamiVisible, enNegro: enNegro(de(C.miami, e.miami)) }] : []),
+    ...TRES.filter(l => v[l]).map(l => ({ clave: l, imagen: de(SPONSORS, e[l]).imagen, caja: v[l][e[l]], enNegro: enNegro(v[l][e[l]], de(SPONSORS, e[l])) })),
+    ...(v.miami.length ? [{ clave: 'miami', imagen: de(C.miami, e.miami).imagen, caja: v.miami[e.miamiLugar], oculto: !e.miamiVisible, enNegro: enNegro(v.miami[e.miamiLugar], de(C.miami, e.miami)) }] : []),
   ]
 }
 
@@ -118,13 +119,15 @@ function filas(e, k) {
   if (k === 'dorsal') return [ // sin opciones: se escribe
     ['Name', null, e.nombre, t => { e.nombre = limpiar.nombre(t) }], ['Number', null, e.numero, t => { e.numero = limpiar.numero(t) }], lista('Version', C.dorsales, 'dorsal'),
   ]
-  return [['Design', C.bases.map(o => [o.id, o.nombre]), e.base, id => {
-    const de0 = { ...C.inicial, ...de(C.bases, e.base).propio }, a = { ...C.inicial, ...de(C.bases, id).propio }
-    for (const c of ['dorsal', 'escudo']) if (e[c] === de0[c]) e[c] = a[c]
-    e.base = id
-  }]]
+  return []
 }
-const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)', base: 'Base' })[k]
+// Cambiar de base conserva lo elegido; lo que nadie tocó pasa a lo propio de la nueva
+function vestirBase(e, id) {
+  const antes = { ...C.inicial, ...de(C.bases, e.base).propio }, ahora = { ...C.inicial, ...de(C.bases, id).propio }
+  for (const c of ['dorsal', 'escudo', 'mangas']) if (e[c] === antes[c]) e[c] = ahora[c]
+  e.base = id
+}
+const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)' })[k]
 // Lo que ocupan el nombre y el número, para encontrarlos con el cursor
 const RENGLONES = Object.fromEntries([['nombre', 500, 64], ['numero', 460, C.dorsal.numero.alto]].map(([k, w, h]) => [k, { x: C.dorsal.x * 2, y: (C.dorsal[k].pie - h / 2) * 2, ancho: w * 2, alto: h * 2 }]))
 // Dónde va cada círculo. Lo que se elige junto lleva uno solo.
@@ -132,7 +135,7 @@ function lugares(e) {
   const i = impresos(e), caja = k => i.filter(x => x.clave === k).map(x => x.zona ?? x.caja), dos = e.version === 'frente'
   const pecho = [...caja('pecho'), ...caja('escudo')]
   return Object.entries({
-    base: C.lugaresBase, mangas: caja('mangas'), pecho: e.pecho === 'vertical' ? [unir(pecho)] : pecho,
+    mangas: caja('mangas'), pecho: e.pecho === 'vertical' ? [unir(pecho)] : pecho,
     sponsor: dos ? [unir([...caja('sponsor'), ...caja('sponsor2')])] : caja('sponsor'),
     sponsor2: dos ? [] : caja('sponsor2'), sponsor3: caja('sponsor3'), miami: caja('miami'), dorsal: [unir(Object.values(RENGLONES))],
   }).flatMap(([clave, l]) => l.map((caja, parte) => ({ clave, parte, caja })))
@@ -189,6 +192,28 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     try { const { insinuar, ...g } = estado; localStorage.setItem(CLAVE, JSON.stringify(g)) } catch {}
     ubicar(); if (abierto) llenar(); alCambiar()
   }
+
+  // --- Barra de abajo: el modelo y sus colores ---
+  const barra = nodo('div', 'barra', raiz), modelo = nodo('div', 'modelo', barra), colores = nodo('div', 'colores', barra)
+  barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Base'); colores.setAttribute('role', 'group'); colores.setAttribute('aria-label', 'Color')
+  const anterior = nodo('button', '', modelo), cual = nodo('span', '', modelo), siguiente = nodo('button', 'despues', modelo)
+  anterior.innerHTML = siguiente.innerHTML = FLECHA; anterior.setAttribute('aria-label', 'Previous base'); siguiente.setAttribute('aria-label', 'Next base'); cual.setAttribute('aria-live', 'polite')
+  const elegirBase = id => { if (id !== estado.base) { vestirBase(estado, id); cambiar(); pintarBarra() } }
+  const pasarModelo = d => () => { // el mismo color si ese modelo lo tiene; si no, el primero
+    const b = de(C.bases, estado.base), n = C.modelos.length, m = C.modelos[(C.modelos.findIndex(x => x.id === b.modelo) + d + n) % n], l = C.bases.filter(x => x.modelo === m.id)
+    elegirBase((l.find(x => x.color === b.color) ?? l[0]).id)
+  }
+  anterior.onclick = pasarModelo(-1); siguiente.onclick = pasarModelo(1)
+  function pintarBarra() {
+    const b = de(C.bases, estado.base), l = C.bases.filter(x => x.modelo === b.modelo); cual.textContent = de(C.modelos, b.modelo).nombre
+    while (colores.children.length < l.length) nodo('button', '', colores)
+    ;[...colores.children].forEach((n, i) => { // se reusan: el foco no se pierde
+      n.hidden = !l[i]; if (!l[i]) return
+      n.style.setProperty('--muestra', l[i].muestra); n.setAttribute('aria-label', l[i].nombre); n.setAttribute('aria-pressed', l[i] === b); n.onclick = () => elegirBase(l[i].id)
+    })
+  }
+  pintarBarra()
+
   function abrir(c, teclado) {
     clearTimeout(espera); clearTimeout(salida); salida = 0; if (abierto === c) return
     if (abierto) marcar(abierto, false)
@@ -222,7 +247,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     const der = Math.max(r.x1, r.x + 24) + 20, izq = Math.min(r.x0, r.x - 24) - 20 - a, medio = p.set(0, 0, 0).project(camera).x * w / 2 + w / 2
     const x = r.x < medio - 30 && izq >= 12 || der + a > w - 12 && izq >= 12 ? izq : der
     panel.style.left = Math.round(THREE.MathUtils.clamp(x, 12, Math.max(12, w - a - 12))) + 'px'
-    panel.style.top = Math.round(THREE.MathUtils.clamp(r.y - l / 2, 52, Math.max(52, h - l - 12))) + 'px'
+    panel.style.top = Math.round(THREE.MathUtils.clamp(r.y - l / 2, 52, Math.max(52, h - l - 76))) + 'px'
   }
   // React Miami oculto se insinúa mientras se lo está mirando
   const insinuar = () => { const v = !estado.miamiVisible && (abierto ?? encima)?.clave === 'miami'; if (v !== !!estado.insinuar) { estado.insinuar = v; alCambiar() } }
@@ -244,7 +269,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
         boton.onpointerenter = e => { if (e.pointerType === 'mouse') { encima = c; insinuar(); clearTimeout(espera); if (!fijo) espera = setTimeout(() => { if (encima === c && !fijo) abrir(c) }, abierto ? 140 : 40) } }
         boton.onpointerleave = () => { if (encima === c) { encima = null; insinuar() } }
         // Con teclado la camiseta gira para mostrarlo
-        boton.onfocus = () => { if (boton.matches(':focus-visible') && !(c.op > 0.6)) mirar(clave === 'base' && parte || LADO_DE[clave] === 'espalda' ? 'espalda' : clave === 'mangas' ? (parte ? 'manga' : 'otra') : 'frente') }
+        boton.onfocus = () => { if (boton.matches(':focus-visible') && !(c.op > 0.6)) mirar(LADO_DE[clave] === 'espalda' ? 'espalda' : clave === 'mangas' ? (parte ? 'manga' : 'otra') : 'frente') }
         raiz.insertBefore(boton, panel)
       }
       c.boton.setAttribute('aria-label', titulo(estado, clave)); c.boton.hidden = false

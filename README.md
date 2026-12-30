@@ -28,7 +28,7 @@ Si otra versión de la camiseta solo cambia los vivos (los tubitos), se saca esa
 python scripts/vivos.py Miami-Shirtv2.blend Relieve models/camiseta.glb models/vivos-2.glb
 ```
 
-El archivo se suma a `vivos` en `src/config.js` y cada base dice cuáles lleva (`vivos` en `src/disenos.js`). Si en ese .blend cambió la UV de la franja de las mangas, la textura se acomoda a la de `camiseta.glb` (así se hizo la Base 4).
+El archivo se suma a `vivos` en `src/config.js` y cada modelo dice cuáles lleva (`modelos` en `src/disenos.js`). Si en ese .blend cambió la UV de la franja de las mangas, la textura se acomoda a la de `camiseta.glb` (así se hizo la Base 3).
 
 Se exportan las mallas visibles con modificador Armature. La más grande es la camiseta; costuras, franjas y parche la acompañan. Los materiales se reconocen por nombre: `Remera_quads` (tela), `Stiff` (cuello y puños, y también define qué es rígido), `Sewing` (hilo) y `Tag` (parche). De los pesos del rig sale la soltura: `raiz` queda sujeta y cada hueso más abajo en la cadena cae más suelto; los que empiezan con `manga` son mangas.
 
@@ -45,7 +45,7 @@ Se exportan las mallas visibles con modificador Armature. La más grande es la c
 Todo lo que el cliente puede elegir está en `src/disenos.js`. Las posiciones y tamaños van en píxeles de la plantilla de 4096.
 
 - `plantilla/plantilla-uv.svg` y `.png`: plantilla para diseñar. Los bordes con la misma letra se cosen entre sí y las muescas (A1, A2, A3) marcan los puntos que coinciden. Dejá unos 24 px de sangrado fuera de cada pieza.
-- **Bases:** el frame "UV" de Figma exportado a 2x (4096 × 4096), sin logos. Pasala por `python scripts/preparar.py "Base.png" disenos/miami/nombre`: extiende los colores hacia las costuras y separa los logos en crema para darles acabado de vinilo.
+- **Bases:** el frame "UV" de Figma exportado a 2x (4096 × 4096), sin logos. Pasala por `python scripts/preparar.py "Base.png" disenos/miami/base-<modelo>-<color>`: extiende los colores hacia las costuras y separa el símbolo del cuello para darle acabado de vinilo (es siempre el mismo: `cuello-crema`, `-naranja` o `-rosa`). En `src/disenos.js`, `modelos` son las tres bases de la barra de abajo y `bases`, los colores de cada una.
 - **Componentes** (sponsors, escudos, mangas, React Miami, marca): PNG recortados con `scripts/componentes.py` a partir de los sets de Figma exportados a 2x. Las mangas son el render transparente de cada variante a 2x, sin recortar; la negra es la crema teñida. "React Miami" con sombra sale de su SVG. `react-1/2/3.png` son el render transparente de cada variante de "React Sponsor", recortado a lo visible (con la textura de Figma incluida).
 - **Bordado:** solo el escudo. `python scripts/bordado.py disenos/miami` (usa scipy) convierte cada `escudo-*.png` en hilos con relieve; hay que correrlo de nuevo si cambia un escudo.
 - **Lugares:** `versiones` dice dónde va cada sponsor y React Miami según haya dos al frente, uno arriba atrás o uno abajo atrás. Las medidas se copian tal cual del frame de 2048 (sección "Location" de Figma) con `caja(x, y, ancho, alto)`. Lo que no está en un lugar, no se ofrece ahí. **Databricks y Neon están siempre los dos.** Si adelante va React Miami (`principales`, solo al medio), los dos pasan a la espalda, uno arriba y otro abajo; el React Miami de atrás, que es el único que se puede ocultar, no tiene lugar en ese armado.

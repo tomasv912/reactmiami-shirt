@@ -1,11 +1,11 @@
 """Prepara una base exportada sobre la plantilla para usarla en la web.
 
-    python scripts/preparar.py "UV.png" disenos/miami/base-1
-    python scripts/preparar.py "UV.png" disenos/miami/base-3 fa9a01      (logos en otro color)
+    python scripts/preparar.py "UV.png" disenos/miami/base-1-degrade
+    python scripts/preparar.py "UV.png" disenos/miami/base-2-rosa fa9a01      (símbolo del cuello en otro color)
 
 Genera <salida>.webp con los colores extendidos hacia los márgenes (así no aparece blanco en las costuras)
-y <salida>-impreso.png con lo que está en crema, o en el color indicado (logos), para darle acabado de vinilo.
-Cuando los sponsors vengan en PNG aparte, la segunda ya no hace falta.
+y <salida>-impreso.png con el símbolo del cuello, en crema o en el color indicado, para darle acabado de vinilo.
+El símbolo es siempre el mismo: si ya hay un cuello-<color>.png, la segunda no hace falta.
 """
 import sys
 import numpy as np
@@ -26,6 +26,6 @@ Image.fromarray(rgb.astype(np.uint8)).save(out + '.webp', quality=95, method=6)
 
 # color de los logos
 crema = np.array(list(bytes.fromhex(color))); d = np.linalg.norm(rgb - crema, axis=2); a = np.clip((95 - d) / 60, 0, 1)
-a[int(H * .955):] = 0; a[:int(H * .045), :int(W * .505)] = 0; a[borde] = 0  # sin puños ni cuello
+a[int(H * .045):] = 0; a[:, :int(W * .505)] = 0; a[borde] = 0  # solo el parche del cuello
 m = np.dstack([np.broadcast_to(crema, rgb.shape), a * 255]).astype(np.uint8); Image.fromarray(m, 'RGBA').save(out + '-impreso.png', optimize=True)
 print(W, 'x', H, 'impreso', round(a.mean() * 100, 2), '%')

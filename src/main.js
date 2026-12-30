@@ -193,8 +193,8 @@ const bordados = new Map(), cargarBordado = url => {
   })).catch(e => { bordados.delete(url); throw e }))
   return bordados.get(url)
 }
-// Cada base lleva sus vivos: cambian junto con el diseño
-const vivos = [], mostrarVivos = () => { const si = CATALOGO.bases.find(b => b.id === estado.base).vivos; for (const [rol, malla] of vivos) malla.visible = si.includes(rol) }
+// Cada modelo lleva sus vivos: cambian junto con el diseño
+const vivos = [], mostrarVivos = () => { const { modelo } = CATALOGO.bases.find(b => b.id === estado.base), si = CATALOGO.modelos.find(m => m.id === modelo).vivos; for (const [rol, malla] of vivos) malla.visible = si.includes(rol) }
 const componer = () => {
   const b = bordado(estado), texturas = cargarBordado(b.url)
   return capas.componer(async () => (await Promise.all([armarCapas(capas, estado), texturas]))[0], CATALOGO.acabados).then(async listo => {
@@ -243,7 +243,7 @@ try {
     else { vestir(m, capas, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
     if (rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(tela, o.geometry)
     const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; scene.add(malla)
-    if (CATALOGO.bases.some(b => b.vivos.includes(rol))) vivos.push([rol, malla])
+    if (CATALOGO.modelos.some(m => m.vivos.includes(rol))) vivos.push([rol, malla])
   }
   mostrarVivos()
   aplicar(); await Promise.all([compuesta, estudio]); resize()

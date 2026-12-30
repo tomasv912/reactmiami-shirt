@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
-<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; cada sponsor, la marca con el escudo, las mangas, React Miami, el nombre con el número y la base llevan un círculo apoyado en la tela, que con el cursor encima muestra un panel para elegir sus variantes. Con doble clic en el nombre o el número de la espalda se escribe otro. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; cada sponsor, la marca con el escudo, las mangas, React Miami y el nombre con el número llevan un círculo apoyado en la tela, que con el cursor encima muestra un panel para elegir sus variantes. Una barra fija abajo cambia entre tres modelos y los colores de cada uno. Con doble clic en el nombre o el número de la espalda se escribe otro. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&display=swap">
@@ -53,15 +53,27 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .valor-opcion input{width:100%;height:18px;padding:0;text-align:center;background:none;border-bottom:1px solid rgb(255 255 255/.4)}
 .valor-opcion input:focus{outline:0;border-color:#fff}
 .titulo{font-weight:500}
-.opciones button{position:relative;flex:none;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.25);color:#fff;cursor:pointer;touch-action:manipulation;transition:background .15s,color .15s}
-.opciones button::before{content:'';position:absolute;inset:-9px}
+:is(.opciones,.modelo) button{position:relative;flex:none;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.25);color:#fff;cursor:pointer;touch-action:manipulation;transition:background .15s,color .15s}
+:is(.opciones,.modelo) button::before{content:'';position:absolute;inset:-9px}
 .opciones .cruz{background:none}
-.opciones button:not(.cruz):enabled:hover{background:#fff;color:#000}
+:is(.opciones,.modelo) button:not(.cruz):enabled:hover{background:#fff;color:#000}
 .opciones button:disabled{opacity:.3;cursor:default}
-.opciones button:focus-visible{outline:1px solid #fff;outline-offset:3px}
-.opciones svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor}
+:is(.opciones,.modelo) button:focus-visible{outline:1px solid #fff;outline-offset:3px}
+:is(.opciones,.modelo) svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor}
 .despues svg{transform:scaleX(-1)}
-@media(prefers-reduced-motion:reduce){.circulo,.opciones button{transition:none}.opciones,.fila{animation:none}}
+.barra{position:absolute;left:50%;bottom:24px;width:251px;margin-left:-125.5px;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:300;font-size:12px;line-height:16px;pointer-events:auto;user-select:none}
+.barra::before{content:'';position:absolute;inset:-10px -12px}
+.modelo{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%}
+.modelo button,.colores button{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.colores{position:relative;display:flex;gap:8px}
+.colores button{position:relative;width:10px;height:10px;padding:0;border:0;border-radius:1.75px;background:rgb(255 255 255/.15);opacity:.5;cursor:pointer;touch-action:manipulation;transition:opacity .15s}
+.colores button[hidden]{display:none}
+.colores button::before{content:'';position:absolute;inset:-6px -4px -14px}
+.colores button::after{content:'';position:absolute;inset:1px;border-radius:1px;background:var(--muestra)}
+.colores button:is(:hover,[aria-pressed=true]){opacity:1}
+.colores button[aria-pressed=true]{box-shadow:0 0 0 .5px #fff}
+.colores button:focus-visible{opacity:1;outline:1px solid #fff;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.circulo,.barra button,.opciones button{transition:none}.opciones,.fila{animation:none}}
 #estado{position:fixed;inset:0;margin:auto;width:max-content;max-width:90vw;height:20px;pointer-events:none}
 #estado[hidden]{display:none}
 </style>

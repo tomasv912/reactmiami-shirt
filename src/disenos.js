@@ -16,20 +16,32 @@ const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PA
 const REACT = { 'react-1': caja(234.4, 641.5, 485, 236.1), 'react-2': caja(196.9, 633.2, 563.7, 173.1), 'react-3': caja(243.2, 644.1, 474.6, 209.4) }
 const ATRAS_ARRIBA = { databricks: caja(1197.9, 227, 360, 57), 'databricks-texto': caja(1197.9, 221, 360, 70), neon: caja(1254.9, 229, 246, 69) }
 const ATRAS_ABAJO = { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto': caja(1197.9, 985, 360, 70), neon: caja(1254.9, 993, 246, 69) }
-const VIVOS = ['relieve', 'relieve_mangas']
 
 export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
   // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base.
   // `propio` (opcional): con qué opciones arranca al elegirla; lo que ya se cambió a mano no se toca.
   // `vivos`: qué tubitos lleva el modelo. Los de la camiseta original o los de CONFIG.vivos, por nombre de archivo.
-  bases: [
-    { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' }, vivos: VIVOS },
-    { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' }, vivos: VIVOS },
-    { id: 'base-3', nombre: 'Base 3', imagen: D + 'base-3.webp', impreso: D + 'base-3-impreso.png', acabado: 'mate', dorsal: { borde: '#ffd563', simbolo: '#fa9a01' }, vivos: ['vivos-2'] },
-    // Sobre crema, lo impreso en crema va en negro. En las mangas no: van sobre la franja rosa.
-    { id: 'base-4', nombre: 'Base 4', imagen: D + 'base-4.webp', impreso: D + 'base-4-impreso.png', acabado: 'mate', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, vivos: ['vivos-3'], cremaEnNegro: true, propio: { dorsal: '2', escudo: 'rosa-verde' } },
+  modelos: [
+    { id: '1', nombre: 'Base 1', vivos: ['relieve', 'relieve_mangas'] },
+    { id: '2', nombre: 'Base 2', vivos: ['vivos-2'] },
+    { id: '3', nombre: 'Base 3', vivos: ['vivos-3'] },
   ],
+  // Los colores de cada modelo, en el orden de la barra. `muestra`: el cuadradito. `cuello`: el símbolo de la nuca, en vinilo.
+  // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `propio`: con qué arranca ese color, si no se eligió otra cosa.
+  bases: [
+    { modelo: '1', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' } },
+    { modelo: '1', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
+    { modelo: '1', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#fe7ab7,#ffd663)', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' } },
+    { modelo: '2', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'naranja', dorsal: { borde: '#ffd563', simbolo: '#fa9a01' } },
+    { modelo: '2', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'naranja', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
+    { modelo: '2', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'rosa', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true, propio: { mangas: 'patron-negro' } },
+    { modelo: '3', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' }, propio: { dorsal: '2' } },
+    { modelo: '3', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'naranja', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true, propio: { dorsal: '2', escudo: 'rosa-verde' } },
+    { modelo: '3', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#53e5d0,#f765b8 60%,#000)', cuello: 'crema', dorsal: { borde: '#fff5dc', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: 1700, propio: { dorsal: '2' } },
+  ].map(b => ({ ...b, id: `base-${b.modelo}-${b.color}`, imagen: `${D}base-${b.modelo}-${b.color}.webp`, impreso: `${D}cuello-${b.cuello}.png`, acabado: 'mate' })),
+  // Cómo se llamaban antes de agruparlas en modelos, para lo que haya quedado guardado en el navegador
+  basesViejas: { 'base-1': 'base-1-degrade', 'base-2': 'base-1-rosa', 'base-3': 'base-2-rosa', 'base-4': 'base-3-crema' },
 
   // Medidas de la sección "Location" de Figma: caja(x, y, ancho, alto) tal como figura en el frame de 2048.
   // `lugares` = dónde va cada opción según la versión. Si una opción no está, en ese lugar no se ofrece.
@@ -109,8 +121,5 @@ export const CATALOGO = {
       arrugas: { normal: T + 'arrugas-normal.png', repeticion: 3, reposo: 0.03 } },
   },
 
-  // Círculo de la base: en la panza y abajo en la espalda, donde nunca hay un impreso
-  lugaresBase: [caja(80, 1030, 800, 60), caja(1021, 1205, 700, 60)],
-
-  inicial: { base: 'base-1', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true, dorsal: '1', nombre: 'React Miami', numero: '06' },
+  inicial: { base: 'base-1-degrade', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true, dorsal: '1', nombre: 'React Miami', numero: '06' },
 }
