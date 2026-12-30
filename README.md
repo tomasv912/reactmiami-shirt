@@ -63,7 +63,9 @@ La página no usa los `.glb`, `.png` ni `.jpg`: baja su versión liviana, que es
 python scripts/optimizar.py
 ```
 
-`src/modelo.js` lee los modelos. Primero se baja solo lo que se ve; el resto (las otras bases, los logos y la otra dirección) se va trayendo con la camiseta ya en pantalla. Al deployar conviene dar caché largo a `disenos/`, `models/` y `vendor/`.
+`src/modelo.js` lee los modelos. Primero se baja solo lo que se ve; el resto (las otras bases, los logos y la otra dirección) se va trayendo con la camiseta ya en pantalla.
+
+En Vercel no hay que configurar nada: `vercel.json` pone el caché y `.vercelignore` deja afuera los originales. Las imágenes y los modelos se guardan en el navegador y se renuevan solos por detrás: si cambiás uno, quien ya entró puede ver el anterior una vez más. `vendor/` se guarda un año: si se actualiza three.js, cambiale el nombre a la carpeta.
 
 ## Diseños y capas
 
