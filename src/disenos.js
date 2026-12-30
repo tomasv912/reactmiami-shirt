@@ -9,8 +9,9 @@ const SOLO = { // un solo sponsor adelante
   databricks: caja(216.5, 654, 527.8, 83.3), 'databricks-texto': caja(216.5, 645, 527.9, 102.7), 'databricks-simbolo': caja(396, 617, 172.1, 185.5),
   neon: caja(299.9, 656.9, 361.1, 101.6), 'neon-simbolo': caja(391, 617, 181, 185),
 }
-const PATRON = [caja(326, 1328, 128.5, 647), caja(988, 1328, 128.5, 647)], LOGO = [caja(260, 1331.1, 260.7, 454.1), caja(921.3, 1299.4, 260.7, 454.2)]
-const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PALMERAS = [caja(271.2, 1331.1, 219, 454.1), caja(932.6, 1299.4, 219, 454.2)]
+// Los logos grandes de las mangas van centrados a lo largo (la manga va de 1328 a 1975), iguales en las dos
+const PATRON = [caja(326, 1328, 128.5, 647), caja(988, 1328, 128.5, 647)], LOGO = [caja(260, 1424.4, 260.7, 454.1), caja(921.3, 1424.4, 260.7, 454.2)]
+const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PALMERAS = [caja(271.2, 1424.4, 219, 454.1), caja(932.6, 1424.4, 219, 454.2)]
 // React Miami como principal: siempre al medio, adelante
 const REACT = { 'react-1': caja(234.4, 641.5, 485, 236.1), 'react-2': caja(196.9, 633.2, 563.7, 173.1), 'react-3': caja(243.2, 644.1, 474.6, 209.4) }
 const ATRAS_ARRIBA = { databricks: caja(1197.9, 227, 360, 57), 'databricks-texto': caja(1197.9, 221, 360, 70), neon: caja(1254.9, 229, 246, 69) }

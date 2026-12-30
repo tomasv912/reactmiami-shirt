@@ -2,6 +2,11 @@
 
     python scripts/vivos.py Miami-Shirtv2.blend Relieve models/camiseta.glb models/vivos-2.glb      (requiere: pip install bpy)
 
+Si los vivos son de un solo color y un logo puede caer encima de su lugar en la plantilla, se agrega un tramo
+libre, en píxeles del frame de 2048: su UV va y vuelve en ese alto y el color sale siempre de ahí.
+
+    python scripts/vivos.py Miami-Shirtv3.blend Relieve_Lineas models/camiseta.glb models/vivos-3.glb 1745 1965
+
 La camiseta del .blend tiene que ser la misma que la de camiseta.glb: todo lo demás se reutiliza.
 El nombre del archivo es el que se pone en `vivos`, en src/disenos.js.
 """
@@ -33,6 +38,11 @@ bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 cerca = [arbol.find_n(Vector((v.co.x, v.co.z, -v.co.y)), 6) for v in o.data.vertices]
 o.data.attributes.new('_ao', 'FLOAT', 'POINT').data.foreach_set('value', [max(float(AO[i]) for _, i, _ in c) for c in cerca])
 print('distancia a la tela, máxima:', round(max(c[0][2] for c in cerca), 4))
+if len(sys.argv) > 6:
+    a, b = (1 - float(v) / 2048 for v in sys.argv[5:7]); capa = o.data.uv_layers.active.data
+    uv = np.empty(len(capa) * 2); capa.foreach_get('uv', uv); largo = a - b
+    uv[1::2] = a - np.abs((a - uv[1::2] + largo) % (2 * largo) - largo) # va y vuelve por el tramo: la trama conserva su escala
+    capa.foreach_set('uv', uv)
 o.vertex_groups.clear()
 o['materiales'] = ','.join(m.name for m in o.data.materials); o['rol'] = os.path.splitext(os.path.basename(dst))[0]
 bpy.ops.export_scene.gltf(filepath=dst, export_format='GLB', use_selection=True, export_attributes=True, export_extras=True,
