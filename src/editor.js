@@ -34,7 +34,7 @@ function leer() {
 function impresos(e) {
   const v = C.versiones[e.version], p = de(C.pechos, e.pecho), m = de(C.mangas, e.mangas), negro = de(C.bases, e.base).cremaEnNegro, enNegro = (caja, o) => !!negro && (negro === true || caja.y < negro) && !o?.fija
   return [
-    ...m.cajas.map((caja, i) => ({ clave: 'mangas', parte: i, imagen: m.imagen, tinte: m.tinte, caja, zona: { ...caja, ancho: m.ancho ?? caja.ancho, alto: m.alto ?? caja.alto } })), // sin el margen vacío del componente
+    ...m.cajas.map((caja, i) => ({ clave: 'mangas', parte: i, imagen: m.imagenes[i], tinte: m.tinte, caja, zona: { ...caja, ancho: m.ancho ?? caja.ancho, alto: m.alto ?? caja.alto } })), // sin el margen vacío del componente
     { clave: 'pecho', imagen: C.marca, caja: p.marca, enNegro: enNegro(p.marca) },
     { clave: 'escudo', imagen: de(C.escudos, e.escudo).imagen, caja: p.escudo },
     ...TRES.filter(l => v[l]).map(l => ({ clave: l, imagen: de(SPONSORS, e[l]).imagen, caja: v[l][e[l]], enNegro: enNegro(v[l][e[l]], de(SPONSORS, e[l])) })),
@@ -358,7 +358,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     medir(w, h) { tamano = [w, h]; alto = h / 1.3; if (abierto) acomodar(abierto) },
     conectar(t, geometria) {
       tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()
-      precargar([SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso]).filter(Boolean))
+      precargar([SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso, ...(o.imagenes ?? [])]).filter(Boolean))
     },
   }
 }
