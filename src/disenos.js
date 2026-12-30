@@ -21,7 +21,7 @@ export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
   // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base.
   // `propio` (opcional): con qué opciones arranca al elegirla; lo que ya se cambió a mano no se toca.
-  // `vivos`: qué tubitos lleva el modelo. Los de la camiseta original o los de CONFIG.vivos, por nombre de archivo.
+  // `vivos`: qué tubitos lleva el modelo. Los de la camiseta original o los de `vivos` en src/direcciones.js, por nombre de archivo.
   modelos: [
     { id: '1', nombre: 'Base 1', vivos: ['relieve', 'relieve_mangas'] },
     { id: '2', nombre: 'Base 2', vivos: ['vivos-2'] },
