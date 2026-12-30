@@ -1,9 +1,9 @@
-// Catálogo: lo que el cliente puede elegir. Posiciones y tamaños en píxeles de la plantilla de 4096.
+// Catálogo de la dirección A, y lo que comparten todas (telas y acabados): lo que el cliente puede elegir. Posiciones y tamaños en píxeles de la plantilla de 4096.
 // Se elige sobre la camiseta, con los círculos. `nombre` y `tipo` son los textos del panel, iguales a los de Figma.
 const D = './disenos/miami/', T = './disenos/tela/'
 
 // De la caja de Figma a la plantilla de 4096: centro y tamaño. `borde`: lo que la imagen sobresale (el aro del escudo).
-const caja = (x, y, w, h, borde = 0) => ({ x: (x + w / 2) * 2, y: (y + h / 2) * 2, ancho: (w + borde * 2) * 2, alto: (h + borde * 2) * 2 })
+export const caja = (x, y, w, h, borde = 0) => ({ x: (x + w / 2) * 2, y: (y + h / 2) * 2, ancho: (w + borde * 2) * 2, alto: (h + borde * 2) * 2 })
 const MIAMI_ABAJO = caja(1131, 1012, 481.2, 151.6), MIAMI_ARRIBA = caja(1226, 238, 291, 92)
 const SOLO = { // un solo sponsor adelante
   databricks: caja(216.5, 654, 527.8, 83.3), 'databricks-texto': caja(216.5, 645, 527.9, 102.7), 'databricks-simbolo': caja(396, 617, 172.1, 185.5),

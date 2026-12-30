@@ -1,6 +1,9 @@
 """Convierte el .blend en models/camiseta.glb.
 
     python scripts/exportar.py Miami-Shirt.blend models/camiseta.glb      (requiere: pip install bpy)
+    python scripts/exportar.py Miami-Fichiv1.blend models/fichi.glb Miami-Shirtv3.blend
+
+El tercer archivo (opcional) es de dónde sale el UV de la franja de las mangas, `Sleeves`: la misma malla, con el UV derecho.
 
 El GLB lleva la camiseta con sus materiales, una malla liviana ("proxy") para simular la tela
 y las luces de la escena (glTF no soporta luces Area, van como datos).
@@ -11,9 +14,16 @@ from mathutils import Matrix
 from mathutils.kdtree import KDTree
 
 src, dst = sys.argv[1:3]
+def uv_de(o): a = [0.0] * (2 * len(o.data.loops)); o.data.uv_layers.active.data.foreach_get('uv', a); return a
+derecho = None
+if len(sys.argv) > 3: bpy.ops.wm.open_mainfile(filepath=sys.argv[3], use_scripts=False); derecho = uv_de(bpy.data.objects['Sleeves'])
 bpy.ops.wm.open_mainfile(filepath=src, use_scripts=False)
 scene = bpy.context.scene
 C = Matrix.Rotation(-math.pi / 2, 4, 'X')  # Z arriba -> Y arriba
+
+if derecho:
+    o = bpy.data.objects['Sleeves']; assert len(derecho) == 2 * len(o.data.loops), 'La franja no es la misma malla'
+    o.data.uv_layers.active.data.foreach_set('uv', derecho)
 
 rig = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
 # Solo lo visible: la malla más grande es la camiseta; el resto (parche, etc.) la acompaña con su propio material
@@ -74,7 +84,18 @@ for o in meshes:  # y toma la del punto de tela más cercano
 # Zonas rígidas: lo que tenga el material 'Stiff' (o un grupo de vértices 'rigido', si existe)
 if 'rigido' not in shirt.vertex_groups:
     g = shirt.vertex_groups.new(name='rigido'); s = shirt.data.materials.find('Stiff')
-    g.add(list({v for p in shirt.data.polygons if p.material_index == s for v in p.vertices}) if s >= 0 else [], 1.0, 'REPLACE')
+    duros = {v for p in shirt.data.polygons if p.material_index == s for v in p.vertices} if s >= 0 else set()
+    # El ruedo puede ser del mismo material, pero cuelga como el resto de la tela: se saca lo que está unido al punto más bajo
+    vecinos = {}
+    for e in shirt.data.edges:
+        a, b = e.vertices
+        if a in duros and b in duros: vecinos.setdefault(a, []).append(b); vecinos.setdefault(b, []).append(a)
+    altura = lambda v: shirt.data.vertices[v].co.z
+    piso = min(altura(v.index) for v in shirt.data.vertices); cola = [v for v in duros if altura(v) < piso + 0.02]
+    while cola:
+        v = cola.pop()
+        if v in duros: duros.discard(v); cola += vecinos.get(v, [])
+    g.add(list(duros), 1.0, 'REPLACE'); print('vértices rígidos', len(duros))
 
 # Proxy de simulación
 # (sin el canto de los bordes: ese espesor es solo visual)

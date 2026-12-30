@@ -295,6 +295,13 @@ export class Cloth {
     }
   }
 
+  // Mirando hacia otro lado, de una: la pose y las velocidades giran enteras
+  poner(yaw) {
+    const r = this.root, d = yaw - r.yaw, c = Math.cos(d), s = Math.sin(d)
+    for (const A of [this.pos, this.old, this.vel, this.target, this.before]) for (let o = 0; o < A.length; o += 3) { const x = A[o], z = A[o + 2]; A[o] = x * c + z * s; A[o + 2] = z * c - x * s }
+    r.yaw = yaw; r.yawVel = 0; r.goal = null; this.still = 0
+  }
+
   // Quieta y sin nadie tocándola, no hay nada que calcular
   get idle() {
     const r = this.root

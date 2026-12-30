@@ -7,7 +7,10 @@ import { Tela } from './tela.js'
 import { Capas, vestir, repetida } from './layers.js'
 import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
+import { DIRECCIONES } from './direcciones.js'
 import { crearEditor, armarCapas, inicial, bordado } from './editor.js'
+import { crearFijo } from './fijo.js'
+import { crearBarra } from './barra.js'
 
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
@@ -88,7 +91,7 @@ function aplicar(grupo) {
   refrescar()
 }
 
-let tela = null, editor = null, half = new THREE.Vector3(0.8, 0.95, 0.4)
+let tela = null, editor = null, girando = false, half = new THREE.Vector3(0.8, 0.95, 0.4)
 const spin = { active: false, dx: 0, dy: 0 }
 
 // ---------- Encuadre: scroll acerca o aleja, Shift + arrastrar mueve la cámara ----------
@@ -127,7 +130,7 @@ const aim = e => {
   return tela.raycast(ray.ray)
 }
 canvas.addEventListener('pointerdown', e => {
-  if (!tela || mode || e.button) return
+  if (!tela || girando || mode || e.button) return
   canvas.classList.add('raton') // el borde de foco es solo para quien llega con el teclado
   if (e.shiftKey) {
     canvas.setPointerCapture(e.pointerId); id = e.pointerId; x = e.clientX; y = e.clientY
@@ -141,7 +144,7 @@ canvas.addEventListener('pointerdown', e => {
   recorrido = 0; canvas.style.cursor = 'grabbing'
 })
 canvas.addEventListener('pointermove', e => {
-  if (!tela) return
+  if (!tela || girando) return
   if (mode && e.pointerId !== id) return
   if (mode) recorrido += Math.abs(e.movementX) + Math.abs(e.movementY)
   if (mode === 'rotar') { spin.dx += (e.clientX - x) * 0.008; spin.dy += (e.clientY - y) * 0.003; x = e.clientX; y = e.clientY; return }
@@ -163,7 +166,7 @@ const release = e => {
   if (mode === 'rotar' && recorrido < 4 && e.type === 'pointerup') editor?.cerrar() // un clic en el fondo cierra el panel
   tela.endDrag(); spin.active = false; mode = null; over = false
 }
-canvas.addEventListener('dblclick', e => { if (tela && !e.shiftKey && aim(e)) editor?.escribir(e.clientX, e.clientY) })
+canvas.addEventListener('dblclick', e => { if (tela && !girando && !e.shiftKey && aim(e)) editor?.escribir(e.clientX, e.clientY) })
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(t, release)
 canvas.addEventListener('pointerleave', e => { if (!mode) { tela?.touch(null); over = false } })
 for (const t of ['keydown', 'keyup']) addEventListener(t, e => { if (e.key === 'Shift' && !mode) canvas.style.cursor = t === 'keydown' ? 'move' : '' })
@@ -172,7 +175,7 @@ canvas.addEventListener('keydown', e => {
   const m = e.shiftKey && { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]
   if (m) { desplazar(...m); e.preventDefault(); return }
   const d = { ArrowLeft: -1.8, ArrowRight: 1.8 }[e.key]
-  if (d && tela) { tela.impulso(d); e.preventDefault() }
+  if (d && tela && !girando) { tela.impulso(d); e.preventDefault() }
 })
 
 // Scroll: arriba acerca, abajo aleja
@@ -183,9 +186,12 @@ canvas.addEventListener('wheel', e => {
   zoom = THREE.MathUtils.clamp(zoom * Math.exp(-THREE.MathUtils.clamp(px, -120, 120) * (e.ctrlKey ? 0.01 : 0.001)), 1 / CONFIG.zoom.lejos, CONFIG.zoom.cerca); encuadrar()
 }, { passive: false })
 
-// ---------- Propuestas ----------
-const capas = new Capas(renderer)
-let estado = inicial()
+// ---------- Direcciones ----------
+// Cada una tiene su modelo, su tela y lo que se eligió en ella. En pantalla hay una sola: `activa`.
+const capas = new Capas(renderer), giro = new THREE.Group(); scene.add(giro) // `giro`: solo para pasar de una a otra
+const pide = new URLSearchParams(location.search), sola = DIRECCIONES.find(d => d.id === pide.get('solo')), ULTIMA = 'camiseta-direccion'
+let guardada = null; try { guardada = localStorage.getItem(ULTIMA) } catch {}
+let activa = sola ?? DIRECCIONES.find(d => d.id === pide.get('d')) ?? DIRECCIONES.find(d => d.id === guardada) ?? DIRECCIONES[0], pedida = activa
 const bordados = new Map(), cargarBordado = url => {
   if (!bordados.has(url)) bordados.set(url, Promise.all(['bordado', 'relieve'].map(async n => {
     const t = await new THREE.TextureLoader().loadAsync(`${url}-${n}.webp`)
@@ -193,35 +199,46 @@ const bordados = new Map(), cargarBordado = url => {
   })).catch(e => { bordados.delete(url); throw e }))
   return bordados.get(url)
 }
-// Cada modelo lleva sus vivos: cambian junto con el diseño
-const vivos = [], mostrarVivos = () => {
-  const { modelo, tubitos } = CATALOGO.bases.find(b => b.id === estado.base), si = CATALOGO.modelos.find(m => m.id === modelo).vivos, h = parseInt((tubitos ?? '#000000').slice(1), 16)
-  for (const [rol, malla] of vivos) { malla.visible = si.includes(rol); malla.material.userData.propio.value.set((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255, tubitos ? 1 : 0) }
+// Muestra la dirección activa. Cada modelo lleva sus vivos: cambian junto con el diseño
+const mostrar = () => {
+  for (const d of DIRECCIONES) if (d.grupo) d.grupo.visible = d === activa
+  editor?.mostrar(!!activa.editable)
+  if (!activa.grupo) return
+  tela = activa.tela; half = activa.half
+  const { bases, modelos } = activa.catalogo, { modelo, tubitos } = bases.find(b => b.id === activa.estado.base), si = modelos.find(m => m.id === modelo).vivos, h = parseInt((tubitos ?? '#000000').slice(1), 16)
+  for (const [rol, malla] of activa.mallas) { malla.visible = si.includes(rol); malla.material.userData.propio.value.set((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255, tubitos ? 1 : 0) }
 }
 const componer = () => {
-  const b = bordado(estado), texturas = cargarBordado(b.url)
-  return capas.componer(async () => (await Promise.all([armarCapas(capas, estado), texturas]))[0], CATALOGO.acabados).then(async listo => {
+  const b = activa.bordado(), texturas = cargarBordado(b.url)
+  return capas.componer(async () => (await Promise.all([activa.armar(capas), texturas]))[0], CATALOGO.acabados).then(async listo => {
     if (listo) { [fino.uBordadoC.value, fino.uBordadoN.value] = await texturas; fino.uBordado.value.set(...b.caja) }
     return listo
   })
-  .then(listo => { if (listo) mostrarVivos(); refrescar(); if (listo && tela) say('') }, err => { console.error(err); say(err.message) })
+  .then(listo => { if (listo) mostrar(); refrescar(); if (listo && tela) say('') }, err => { console.error(err); say(err.message) })
 }
-if (CONFIG.editor) editor = crearEditor($('editor'), {
-  camera, canvas, brillo: fino, refrescar, alCambiar: () => componer(),
-  precargar: urls => capas.precargar(urls),
-  mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1, otra: 1.1 }[lado] ?? 0) },
-})
-if (editor) estado = editor.estado
+if (CONFIG.editor) $('editor').addEventListener('wheel', e => { e.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel', e)) }, { passive: false }) // la rueda sobre la interfaz también hace zoom
 else $('editor').remove()
+for (const d of DIRECCIONES) {
+  if (sola && d !== sola) continue
+  if (!d.editable) { Object.assign(d, crearFijo(d, componer)); continue }
+  if (CONFIG.editor) editor = crearEditor($('editor'), {
+    camera, canvas, brillo: fino, refrescar, alCambiar: componer,
+    precargar: urls => capas.precargar(urls),
+    mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1, otra: 1.1 }[lado] ?? 0) },
+  })
+  const estado = editor?.estado ?? inicial()
+  Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), elegirBase: id => editor.elegirBase(id) })
+}
+const barra = CONFIG.editor ? crearBarra($('editor'), { direcciones: sola ? [sola] : DIRECCIONES, alElegir: (d, id) => d.elegirBase(id), alCambiar: d => cambiarA(d) }) : null
+barra?.mostrar(activa); barra?.marcar(activa.id)
 
-// ---------- Arranque ----------
-try {
-  const compuesta = componer()
-  const [gltf, ...otros] = await Promise.all([new GLTFLoader().loadAsync(CONFIG.modelo, e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`)), ...CONFIG.vivos.map(u => new GLTFLoader().loadAsync(u))])
+// Trae el modelo de una dirección y le arma la tela y los materiales. Una sola vez.
+const cargar = d => d.lista ??= (async () => {
+  const [gltf, ...otros] = await Promise.all([d.modelo, ...d.vivos ?? []].map((u, i) => new GLTFLoader().loadAsync(u, i || d !== activa || tela ? undefined : e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`))))
   for (const o of otros) gltf.scene.add(...o.scene.children)
   gltf.scene.updateMatrixWorld(true)
   let proxy = null, datos = {}; const mallas = []
-  gltf.scene.traverse(o => { if (o.userData.escena) { proxy = o; datos = JSON.parse(o.userData.escena); addLights(datos.luces) } })
+  gltf.scene.traverse(o => { if (o.userData.escena) { proxy = o; datos = JSON.parse(o.userData.escena) } })
   gltf.scene.traverse(o => {
     if (!o.isMesh || o === proxy) return
     // con varios materiales, glTF parte la malla en un grupo con un hijo por material, en orden
@@ -229,27 +246,66 @@ try {
     mallas.push({ o, rol: n.userData.rol, material: nombres[n === o ? 0 : n.children.indexOf(o)] })
   })
   const box = new THREE.Box3().setFromObject(proxy), c = box.getCenter(new THREE.Vector3())
-  box.getSize(half).multiplyScalar(0.5)
-  scene.children.forEach(o => { if (o.isLight || o.type === 'Object3D') o.position.sub(c) })
+  if (!areas.length) { // las luces son las de la primera: todas las direcciones comparten el estudio
+    addLights(datos.luces); scene.children.forEach(o => { if (o.isLight || o.type === 'Object3D') o.position.sub(c) })
+    V.luz.hdri ??= datos.hdri ?? 1; for (const m of [V.material, ...Object.values(CONFIG.materiales)]) m.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
+  }
   for (const o of [proxy, ...mallas.map(m => m.o)]) o.geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld))
-  V.luz.hdri ??= datos.hdri ?? 1; for (const m of [V.material, ...Object.values(CONFIG.materiales)]) m.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
-  const ajustes = CONFIG.ajustes ? crearAjustes($('ajustes'), V, aplicar, CONFIG.materiales) : ($('ajustes').remove(), null)
-  tela = await Tela.crear(proxy.geometry, mallas.map(m => m.o.geometry), V.tela)
+  const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.o.geometry), V.tela), grupo = new THREE.Group(), vivos = []
+  grupo.visible = false
   for (const { o, rol, material: nombre } of mallas) {
-    const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), tela)
+    const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), suya)
     const encima = k => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k }) // apoyado sobre la tela, sin que lo atraviese
     if (nombre === 'Tag') {
       m.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'parche.png'), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); encima(8)
     } else if (nombre === 'Sewing') {
       vestir(m, capas, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
-    } else if (nombre === 'Stiff') vestir(m, capas, 'stiff', null, fino, renderer)
-    else { vestir(m, capas, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
-    if (rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(tela, o.geometry)
-    const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; scene.add(malla)
-    if (CATALOGO.modelos.some(m => m.vivos.includes(rol))) vivos.push([rol, malla])
+    } else if (nombre === 'Stiff' && rol !== 'sleeves') vestir(m, capas, 'stiff', null, fino, renderer)
+    else { vestir(m, capas, 'tela', null, fino, renderer, rol === 'sleeves'); m.roughness = V.material.rugosidad; deTela.push(m); if (rol !== 'camiseta') encima(2) } // la franja del hombro va en rib, con lo impreso encima
+    if (d.editable && rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(suya, o.geometry)
+    const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; grupo.add(malla)
+    if (d.catalogo.modelos.some(m => m.vivos.includes(rol))) vivos.push([rol, malla])
   }
-  mostrarVivos()
-  aplicar(); await Promise.all([compuesta, estudio]); resize()
+  giro.add(grupo); Object.assign(d, { grupo, tela: suya, mallas: vivos, half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) })
+  if (d.imagenes) capas.precargar(d.imagenes())
+  return d
+})().catch(e => { d.lista = null; throw e })
+
+// De una dirección a otra: la camiseta gira hasta quedar de canto y ahí entra la nueva, mirando hacia el mismo lado
+let pase = null
+const girar = (de, a, dura, curva) => quieto ? null : new Promise(fin => { pase = { de, a, dura, curva, t: 0, fin } })
+const avanzarGiro = dt => {
+  if (!pase) return
+  const p = pase, k = Math.min(1, (p.t += dt) / p.dura); giro.rotation.y = p.de + (p.a - p.de) * p.curva(k); refrescar()
+  if (k === 1) { pase = null; p.fin() }
+}
+let cambiando = false
+async function cambiarA(d) {
+  pedida = d; barra?.marcar(d.id, !d.grupo); if (cambiando) return
+  cambiando = true
+  try {
+    while (pedida !== activa) {
+      const nueva = pedida, d = DIRECCIONES.indexOf(nueva) > DIRECCIONES.indexOf(activa) ? 1 : -1
+      await cargar(nueva); await Promise.all([nueva.armar(capas), cargarBordado(nueva.bordado().url), renderer.compileAsync(nueva.grupo, camera, scene)])
+      if (pedida !== nueva) continue
+      barra?.marcar(nueva.id); editor?.mostrar(false); barra?.mostrar(nueva, d)
+      tela.endDrag(); tela.touch(null); spin.active = false; mode = null; over = false; girando = true
+      await girar(0, d * Math.PI / 2, 0.38, k => k * k)
+      nueva.tela.poner(activa.tela.yaw); activa = nueva; nueva.tela.avanzar(0, { active: false, dx: 0, dy: 0 }, 1); await nueva.tela.turno
+      await componer(); resize(); if (quieto) giro.rotation.y = 0
+      await girar(-d * Math.PI / 2, 0, 0.62, k => 1 - (1 - k) ** 3); girando = false
+      try { localStorage.setItem(ULTIMA, activa.id) } catch {}
+    }
+  } catch (e) { console.error(e); pedida = activa; say('No se pudo cargar esta dirección'); setTimeout(say, 3000, '') }
+  girando = false; cambiando = false; barra?.marcar(activa.id); barra?.mostrar(activa); editor?.mostrar(!!activa.editable)
+}
+
+// ---------- Arranque ----------
+try {
+  const compuesta = componer()
+  await cargar(activa); await compuesta; mostrar()
+  const ajustes = CONFIG.ajustes ? crearAjustes($('ajustes'), V, aplicar, CONFIG.materiales) : ($('ajustes').remove(), null)
+  aplicar(); await estudio; resize()
   await renderer.compileAsync(scene, camera)
   if ($('estado').textContent.startsWith('Cargando')) say('')
 
@@ -259,7 +315,7 @@ try {
   const B = CONFIG.brillo; let pasada = B.cada - 1.5
   const destello = dt => {
     const z = fino.uZona.value; z.y = 0
-    if (!editor || quieto) return
+    if (!editor || quieto || !activa.editable || girando) return
     if (pasada < B.cada && editor.activa) return
     pasada += dt; const k = (pasada - B.cada) / B.dura
     if (k > 1) pasada = 0; else if (k > 0) { z.x = THREE.MathUtils.lerp(-1.6, 1.6, k); z.y = B.fuerza; refrescar() }
@@ -268,7 +324,7 @@ try {
     if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
     if (vista.distanceToSquared(destino) > 1e-9) { vista.lerp(destino, 1 - Math.exp(-dt * 18)); camera.position.x = vista.x; camera.position.y = vista.y; camera.updateMatrixWorld(); refrescar() }
     if (tela.avanzar(dt, spin, pasos)) refrescar()
-    destello(dt); editor?.cuadro(dt)
+    avanzarGiro(dt); destello(dt); editor?.cuadro(dt)
     if (!pintar) return false
     pintar--
     if (ambienteViejo) iluminar()
@@ -285,7 +341,9 @@ try {
     } else if (!dibujo) seguidos = 0
     if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}`) }
   })
+  // Con la primera ya en pantalla, la otra se va preparando: al elegirla entra enseguida
+  if (!sola && CONFIG.editor) setTimeout(() => { for (const d of DIRECCIONES) if (d !== activa) cargar(d).catch(() => {}) }, 1500)
   // Para pruebas: avance exacto, sin depender del reloj
-  if (LOCAL) window.__app = { editor, set pasada(v) { pasada = v }, tela, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
+  if (LOCAL) window.__app = { editor, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, DIRECCIONES, cambiarA, giro, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
     async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }
 } catch (err) { console.error(err); say('No se pudo cargar la camiseta') }

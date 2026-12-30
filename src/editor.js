@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CATALOGO as C } from './disenos.js'
 import { LADO } from './layers.js'
 import { letrero, limpiar } from './dorsal.js'
+import { nodo, FLECHA } from './barra.js'
 
 // Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
 const CLAVE = 'camiseta-propuesta-2'
@@ -52,10 +53,10 @@ export const armarCapas = (capas, e) => {
     letrero(e, b),
   ])
 }
+export const marco = ({ x, y, ancho, alto }) => { const k = C.bordado.margen / 2 / LADO, u = x / LADO, v = y / LADO; return [u - ancho * k, v - alto * k, u + ancho * k, v + alto * k] }
 // El escudo va bordado: su textura propia y dónde cae en la plantilla
 export const bordado = e => {
-  const i = impresos(e).find(x => x.clave === 'escudo'), { x, y, ancho, alto } = i.caja, k = C.bordado.margen / 2 / LADO, u = x / LADO, v = y / LADO
-  return { url: de(C.escudos, e.escudo).bordado, caja: [u - ancho * k, v - alto * k, u + ancho * k, v + alto * k] }
+  return { url: de(C.escudos, e.escudo).bordado, caja: marco(impresos(e).find(x => x.clave === 'escudo').caja) }
 }
 export const inicial = () => ({ ...C.inicial })
 
@@ -142,16 +143,12 @@ function lugares(e) {
 }
 
 // ---------- Círculos y panel ----------
-const nodo = (tipo, clase, padre) => { const n = document.createElement(tipo); n.className = clase; if (tipo === 'button') n.type = 'button'; padre?.append(n); return n }
-const FLECHA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.4 3.2 4.6 6l2.8 2.8"/></svg>', CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4m0-6.4L2.8 9.2"/></svg>'
+const CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4m0-6.4L2.8 9.2"/></svg>'
 const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda', dorsal: 'espalda' }
 
 export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, precargar, refrescar }) {
   const estado = leer(), circulos = new Map()
-  let tela = null, puntos = null, abierto = null, encima = null, tamano = [1, 1], escala = 1, alto = 1
-  raiz.lang = 'en'
-  // La rueda sobre la interfaz también hace zoom
-  raiz.addEventListener('wheel', e => { e.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel', e)) }, { passive: false })
+  let visible = true, tela = null, puntos = null, abierto = null, encima = null, tamano = [1, 1], escala = 1, alto = 1
 
   // --- Panel ---
   const panel = nodo('div', 'opciones', raiz), cabeza = nodo('div', 'fila', panel), nombre = nodo('span', 'titulo', cabeza), cruz = nodo('button', 'cruz', cabeza), cuerpo = new Map()
@@ -192,44 +189,6 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     try { const { insinuar, ...g } = estado; localStorage.setItem(CLAVE, JSON.stringify(g)) } catch {}
     ubicar(); if (abierto) llenar(); alCambiar()
   }
-
-  // --- Barra de abajo: el modelo y sus colores ---
-  const barra = nodo('div', 'barra', raiz), modelo = nodo('div', 'modelo', barra), colores = nodo('div', 'colores', barra)
-  barra.setAttribute('role', 'group'); barra.setAttribute('aria-label', 'Base'); colores.setAttribute('role', 'group'); colores.setAttribute('aria-label', 'Color')
-  const anterior = nodo('button', '', modelo), leido = nodo('span', 'leido', modelo), cual = nodo('span', 'cual', modelo), siguiente = nodo('button', 'despues', modelo)
-  anterior.innerHTML = siguiente.innerHTML = FLECHA; anterior.setAttribute('aria-label', 'Previous base'); siguiente.setAttribute('aria-label', 'Next base'); leido.setAttribute('aria-live', 'polite'); cual.setAttribute('aria-hidden', true)
-  const elegirBase = (id, d) => { if (id !== estado.base) { vestirBase(estado, id); cambiar(); pintarBarra(d) } }
-  // Al cambiar de modelo rota el número y los colores entran de a uno, del lado de la flecha
-  const calmo = matchMedia('(prefers-reduced-motion: reduce)'), CURVA = 'cubic-bezier(.2,.8,.2,1)'
-  const letras = t => { const g = nodo('span', ''); for (const c of t) nodo('i', '', g).textContent = c; return g }
-  function rotulo(t, d) {
-    const antes = cual.lastChild, ahora = letras(t); leido.textContent = t
-    if (!d || !antes || calmo.matches) { cual.replaceChildren(ahora); return }
-    antes.className = 'sale'; cual.replaceChildren(antes, ahora)
-    ;[...ahora.children].forEach((n, i) => {
-      const v = antes.children[i]; if (v?.textContent === n.textContent) { v.style.visibility = 'hidden'; return } // lo que no cambia, quieto
-      v?.animate({ opacity: [1, 0], transform: ['none', `translateX(${-d * 8}px)`] }, { duration: 160, easing: 'ease-in', fill: 'both' })
-      n.animate({ opacity: [0, 1], transform: [`translateX(${d * 10}px)`, 'none'] }, { duration: 380, delay: 90, easing: CURVA, fill: 'backwards' })
-    })
-    const l = [...colores.children].filter(n => !n.hidden); if (d < 0) l.reverse()
-    l.forEach((n, i) => { n.getAnimations().forEach(a => a.cancel()); n.animate([{ opacity: 0, transform: `translateX(${d * 10}px) scale(.6)` }, {}], { duration: 400, delay: 50 + i * 60, easing: CURVA, fill: 'backwards' }) })
-    setTimeout(() => antes.remove(), 260)
-  }
-  const pasarModelo = d => () => { // el mismo color si ese modelo lo tiene; si no, el primero
-    const b = de(C.bases, estado.base), n = C.modelos.length, m = C.modelos[(C.modelos.findIndex(x => x.id === b.modelo) + d + n) % n], l = C.bases.filter(x => x.modelo === m.id)
-    elegirBase((l.find(x => x.color === b.color) ?? l[0]).id, d)
-  }
-  anterior.onclick = pasarModelo(-1); siguiente.onclick = pasarModelo(1)
-  function pintarBarra(d) {
-    const b = de(C.bases, estado.base), l = C.bases.filter(x => x.modelo === b.modelo)
-    while (colores.children.length < l.length) nodo('button', '', colores)
-    ;[...colores.children].forEach((n, i) => { // se reusan: el foco no se pierde
-      n.hidden = !l[i]; if (!l[i]) return
-      n.style.setProperty('--muestra', l[i].muestra); n.setAttribute('aria-label', l[i].nombre); n.setAttribute('aria-pressed', l[i] === b); n.onclick = () => elegirBase(l[i].id)
-    })
-    const t = de(C.modelos, b.modelo).nombre; if (t !== leido.textContent) rotulo(t, d)
-  }
-  pintarBarra()
 
   function abrir(c, teclado) {
     clearTimeout(espera); clearTimeout(salida); salida = 0; if (abierto === c) return
@@ -289,7 +248,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
         boton.onfocus = () => { if (boton.matches(':focus-visible') && !(c.op > 0.6)) mirar(LADO_DE[clave] === 'espalda' ? 'espalda' : clave === 'mangas' ? (parte ? 'manga' : 'otra') : 'frente') }
         raiz.insertBefore(boton, panel)
       }
-      c.boton.setAttribute('aria-label', titulo(estado, clave)); c.boton.hidden = false
+      c.boton.setAttribute('aria-label', titulo(estado, clave)); c.boton.hidden = !visible
       const firma = [caja.x, caja.y, caja.ancho, caja.alto].join()
       if (puntos && c.firma !== firma) {
         c.firma = firma; const { x, y, ancho, alto } = caja, R = 110
@@ -347,14 +306,17 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     const antes = encendido; encendido += ((z ? 1 : 0) - encendido) * (1 - Math.exp(-dt * 12)); if (encendido < 0.003) encendido = 0
     if (Math.abs(antes - encendido) > 1e-3 || !encendido && antes) refrescar()
     brillo.uZona.value.w = encendido
-    if (!tela) return
+    if (!tela || !visible) return
     escala = THREE.MathUtils.clamp(alto * camera.zoom / 600, 0.6, 1) // con la camiseta chica en pantalla, se achican
     for (const c of circulos.values()) if (!c.boton.hidden) apoyar(c, dt)
   }
   ubicar()
 
   return {
-    estado, cuadro, texto, escribir, cerrar: () => cerrar(false), get activa() { return (abierto ?? encima)?.clave }, circulo: (k, i = 0) => { const c = circulos.get(k + i); return c && !c.boton.hidden && { ...c.r, op: c.op } },
+    estado, cuadro, escribir, texto: (x, y) => visible ? texto(x, y) : null,
+    elegirBase(id) { vestirBase(estado, id); cambiar() },
+    mostrar(v) { if (v === visible) return; cerrar(); encima = null; visible = v; ubicar() }, // con otra dirección en pantalla, los círculos no están
+    cerrar: () => cerrar(false), get activa() { return (abierto ?? encima)?.clave }, circulo: (k, i = 0) => { const c = circulos.get(k + i); return c && !c.boton.hidden && { ...c.r, op: c.op } },
     medir(w, h) { tamano = [w, h]; alto = h / 1.3; if (abierto) acomodar(abierto) },
     conectar(t, geometria) {
       tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()

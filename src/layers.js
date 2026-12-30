@@ -94,7 +94,9 @@ export const repetida = (url, renderer, flipY = false) => { const t = new THREE.
 // Rib de algodón: repeticiones de la imagen (8 canales) en el ancho de la plantilla. 56 = un canal cada 2,8 mm
 const RIB = '56.0', SURCO = 'mix(1.0, fino.b / 0.92, min(uFino.x, 1.5))' // 0.92 = promedio de la imagen: de lejos el color no cambia
 
-export function vestir(material, capas, tipo, mapa, valores, renderer) {
+// `rib` (con 'tela'): toda la pieza va en rib, pero lleva impresos
+export function vestir(material, capas, tipo, mapa, valores, renderer, rib = false) {
+  const enTela = rib ? '0.0' : 'step(0.045, vPlantilla.y)' // el triangulito del cuello es de la misma malla que el cuerpo, pero va en rib
   const antes = material.onBeforeCompile, clave = material.customProgramCacheKey()
   const uniforms = {
     uPropio: material.userData.propio = { value: new THREE.Vector4(0, 0, 0, 0) }, // un color fijo en vez del diseño (los tubitos); w: si se usa
@@ -125,8 +127,7 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
         if (!gl_FrontFacing) pintura = mix(pintura, vec3(1.0), uFino.z); // el revés de la tela, más claro
         diffuseColor.rgb = mix(pow((pintura + 0.055) / 1.055, vec3(2.4)), pintura / 12.92, lessThanEqual(pintura, vec3(0.04045)));
         ${tipo === 'tela' ? `vec3 impreso = gl_FrontFacing ? texture2D(uImpreso, vPlantilla).rgb : vec3(0.0);
-        // El triangulito del cuello es de la misma malla que el cuerpo, pero va en rib
-        vec3 fino = texture2D(uRib, vPlantilla * ${RIB}).rgb; float enRib = (1.0 - step(0.045, vPlantilla.y)) * mix(1.0, uTela.z, impreso.r);
+        vec3 fino = texture2D(uRib, vPlantilla * ${RIB}).rgb; float enRib = (1.0 - ${enTela}) * mix(1.0, uTela.z, impreso.r);
         diffuseColor.rgb *= mix(1.0, ${SURCO}, enRib);
         // La trama se apaga cuando cada punto ocupa menos de unos 3 píxeles: evita el moiré
         vec2 paso = fwidth(vPlantilla) * uTela.x * uRaso.z;
@@ -137,10 +138,10 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
           diffuseColor.rgb = mix(diffuseColor.rgb, hilos.rgb, hilos.a);
         }
         float cosido = relieve.z;
-        float trama = step(0.045, vPlantilla.y) * (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));
+        float trama = ${enTela} * (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));
         // Tiras en bajo relieve: solo inclinan la normal en las dos paredes del canal, sin tocar color ni brillo
         float pared = 0.0;
-        if (uRaso.w > 0.0 && gl_FrontFacing && vPlantilla.y > 0.045) {
+        if (uRaso.w > 0.0 && gl_FrontFacing && ${enTela} > 0.5) {
           float x = fract(vPlantilla.x * uRayas.x + uRayas.y) - 0.5, w = max(fwidth(vPlantilla.x) * uRayas.x, 1e-5);
           float ancho = 0.06, real = max(ancho, w * 1.5); // de lejos la pared se ensancha y se suaviza, para que no titile
           pared = sign(x) * (1.0 - smoothstep(0.0, real, abs(abs(x) - 0.19))) * ancho / real * uRaso.w * (1.0 - cosido) * (1.0 - impreso.r);
@@ -171,6 +172,6 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
       }`)
     if (tipo === 'tela') s.fragmentShader = s.fragmentShader.replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, uRaso.y * (1.0 - cosido)) * (1.0 - impreso.r) + impreso.b;')
   }
-  material.customProgramCacheKey = () => clave + 'capas' + tipo
+  material.customProgramCacheKey = () => clave + 'capas' + tipo + rib
   return material
 }

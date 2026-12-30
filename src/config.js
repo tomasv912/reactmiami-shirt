@@ -1,9 +1,7 @@
 export const CONFIG = {
-  modelo: './models/camiseta.glb', // se genera con scripts/exportar.py
-  vivos: ['./models/vivos-2.glb', './models/vivos-3.glb'], // otros vivos para la misma camiseta (scripts/vivos.py)
   texturas: './disenos/miami/',    // se generan con scripts/texturas.py
   ajustes: true,                   // panel de valores; false = lo saca de la página
-  editor: true,
+  editor: true,                    // direcciones, bases y círculos para personalizar
   brillo: { cada: 5, dura: 1.6, fuerza: 1 }, // la luz que marca lo que se puede cambiar: segundos entre pasadas, cuánto tarda y qué tan fuerte es                    // flechas para personalizar
   zoom: { cerca: 3.5, lejos: 2.5 }, // scroll: acerca hasta 350% y aleja hasta 250%
 
