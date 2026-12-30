@@ -9,9 +9,9 @@ const SOLO = { // un solo sponsor adelante
   databricks: caja(216.5, 654, 527.8, 83.3), 'databricks-texto': caja(216.5, 645, 527.9, 102.7), 'databricks-simbolo': caja(396, 617, 172.1, 185.5),
   neon: caja(299.9, 656.9, 361.1, 101.6), 'neon-simbolo': caja(391, 617, 181, 185),
 }
-// Los logos grandes de las mangas van centrados a lo largo (la manga va de 1328 a 1975), iguales en las dos
-const PATRON = [caja(326, 1328, 128.5, 647), caja(988, 1328, 128.5, 647)], LOGO = [caja(260, 1424.4, 260.7, 454.1), caja(921.3, 1424.4, 260.7, 454.2)]
-const PATRON_VI = [caja(319.2, 1328, 142, 647), caja(981.2, 1328, 142, 647)], PALMERAS = [caja(271.2, 1424.4, 219, 454.1), caja(932.6, 1424.4, 219, 454.2)]
+// Mangas: tal cual están en el frame "Base 4" de Figma (1059:2674), iguales en todos los modelos
+const PATRON = [caja(345, 1328, 89, 647), caja(1007, 1328, 89, 647)]
+const LOGO = [caja(260, 1331.1, 260.7, 454.1), caja(921.3, 1299.4, 260.7, 454.2)], PALMERAS = [caja(271.2, 1331.1, 219, 454.1), caja(932.6, 1299.4, 219, 454.2)]
 // React Miami como principal: siempre al medio, adelante
 const REACT = { 'react-1': caja(232.8, 640.3, 488.1, 239.2), 'react-2': caja(195, 631.3, 567.5, 177), 'react-3': caja(241.6, 642.1, 478.7, 213.5) }
 const ATRAS_ARRIBA = { databricks: caja(1197.9, 227, 360, 57), 'databricks-texto': caja(1197.9, 221, 360, 70), neon: caja(1254.9, 229, 246, 69) }
@@ -88,7 +88,7 @@ export const CATALOGO = {
   bordado: { margen: 1024 / 928 }, // el bordado trae aire alrededor para su sombra,
 
   mangas: [ // una caja por manga; `ancho` y `alto` = lo que ocupa el dibujo, para el cursor
-    ...[['patron', 'Cream', 134, 926, PATRON], ['patron-color', 'Color Illustration', 156, 1166, PATRON_VI], ['patron-palmeras', 'Cream Illustration', 156, 1126, PATRON_VI], ['patron', 'Black', 134, 926, PATRON]].map(m => ['Pattern', ...m]),
+    ...[['patron', 'Cream', 150, 970, PATRON], ['patron-color', 'Color Illustration', 156, 1166, PATRON], ['patron-palmeras', 'Cream Illustration', 156, 1126, PATRON], ['patron', 'Black', 150, 970, PATRON]].map(m => ['Pattern', ...m]),
     ...[['logo', 'Cream', 432, 267, LOGO], ['color', 'Color Illustration', 432, 267, LOGO], ['palmeras', 'Cream Illustration', 348, 267, PALMERAS], ['logo', 'Black', 432, 267, LOGO]].map(m => ['VI - React Miami', ...m]),
   ].map(([diseno, imagen, tipo, ancho, alto, cajas]) => ({ id: imagen + (tipo === 'Black' ? '-negro' : ''), diseno, tipo, imagen: D + `manga-${imagen}.png`, tinte: tipo === 'Black' ? '#000000' : undefined, ancho, alto, cajas })),
 
