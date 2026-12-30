@@ -20,11 +20,14 @@ const VIVOS = ['relieve', 'relieve_mangas']
 export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
   // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base.
+  // `propio` (opcional): con qué opciones arranca al elegirla; lo que ya se cambió a mano no se toca.
   // `vivos`: qué tubitos lleva el modelo. Los de la camiseta original o los de CONFIG.vivos, por nombre de archivo.
   bases: [
     { id: 'base-1', nombre: 'Base 1', imagen: D + 'base-1.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' }, vivos: VIVOS },
     { id: 'base-2', nombre: 'Base 2', imagen: D + 'base-2.webp', impreso: D + 'base-1-impreso.png', acabado: 'mate', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' }, vivos: VIVOS },
     { id: 'base-3', nombre: 'Base 3', imagen: D + 'base-3.webp', impreso: D + 'base-3-impreso.png', acabado: 'mate', dorsal: { borde: '#ffd563', simbolo: '#fa9a01' }, vivos: ['vivos-2'] },
+    // Sobre crema, lo impreso en crema va en negro. En las mangas no: van sobre la franja rosa.
+    { id: 'base-4', nombre: 'Base 4', imagen: D + 'base-4.webp', impreso: D + 'base-4-impreso.png', acabado: 'mate', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, vivos: ['vivos-3'], cremaEnNegro: true, propio: { dorsal: '2', escudo: 'rosa-verde' } },
   ],
 
   // Medidas de la sección "Location" de Figma: caja(x, y, ancho, alto) tal como figura en el frame de 2048.
@@ -38,7 +41,7 @@ export const CATALOGO = {
     { id: 'neon-simbolo', marca: 'neon', tipo: 'Symbol', imagen: D + 'neon-simbolo.png' },
   ],
   // React Miami como sponsor principal. Al elegirlo, Databricks y Neon pasan los dos a la espalda: siempre están.
-  principales: ['react-1', 'react-2', 'react-3'].map((id, i) => ({ id, marca: 'react', tipo: `Version ${i + 1}`, imagen: D + id + '.png' })),
+  principales: ['react-1', 'react-2', 'react-3'].map((id, i) => ({ id, marca: 'react', tipo: `Version ${i + 1}`, imagen: D + id + '.png', fija: true })),
   versiones: { // `miami`: lugares posibles; el primero es el de arranque
     frente: {
       sponsor: { databricks: caja(216.5, 621.1, 527.8, 83.3), neon: caja(335.9, 621.3, 289, 81.3) },
@@ -59,7 +62,7 @@ export const CATALOGO = {
   },
   miami: [
     { id: 'rosa', nombre: 'Pink Extrusion', imagen: D + 'react-miami-rosa.png' },
-    { id: 'negra', nombre: 'Black Extrusion', imagen: D + 'react-miami-negra.png' },
+    { id: 'negra', nombre: 'Black Extrusion', imagen: D + 'react-miami-negra.png', fija: true } /* `fija`: se lee sobre cualquier base, no cambia de color */,
     { id: 'lisa', nombre: 'No Extrusion', imagen: D + 'react-miami.png' },
   ],
 

@@ -18,11 +18,14 @@ export class Capas {
     this.scene = new THREE.Scene()
     // Se mezcla en sRGB, igual que Figma o Photoshop; el material lo pasa a lineal al leerlo.
     this.shader = new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: null }, conMapa: { value: 0 }, tinte: { value: new THREE.Vector3(1, 1, 1) }, valor: { value: new THREE.Vector4() }, paso: { value: 0 }, opacidad: { value: 1 } },
+      uniforms: { tMap: { value: null }, conMapa: { value: 0 }, tinte: { value: new THREE.Vector3(1, 1, 1) }, valor: { value: new THREE.Vector4() }, paso: { value: 0 }, opacidad: { value: 1 }, enNegro: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4((modelMatrix * vec4(position, 1.0)).xy, 0.0, 1.0); }',
-      fragmentShader: `varying vec2 vUv; uniform sampler2D tMap; uniform float conMapa, paso, opacidad; uniform vec3 tinte; uniform vec4 valor;
+      fragmentShader: `varying vec2 vUv; uniform sampler2D tMap; uniform float conMapa, paso, opacidad, enNegro; uniform vec3 tinte; uniform vec4 valor;
         void main() {
           vec4 t = conMapa > 0.5 ? texture2D(tMap, vUv) : vec4(1.0); t *= opacidad; // premultiplicada
+          if (enNegro > 0.5 && t.a > 0.0) { // el crema pasa a negro; en los bordes, en proporción
+            const vec3 crema = vec3(1.0, 0.961, 0.863); t.rgb = max(t.rgb - crema * t.a * clamp(1.0 - distance(t.rgb / t.a, crema) / 0.58, 0.0, 1.0), 0.0);
+          }
           gl_FragColor = paso < 0.5 ? vec4(t.rgb * tinte, t.a) : vec4(valor.xyz * t.a, t.a);
         }`,
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
@@ -68,7 +71,7 @@ export class Capas {
       lista.forEach((c, i) => {
         if (i === lista.length - 1) rt.texture.generateMipmaps = true // una sola vez, al final
         const a = acabados[c.acabado] ?? {}, [u0, v0, u1, v1] = c.uv ?? [0, 0, 1, 1]
-        usadas.add(c.map); u.tMap.value = c.map ?? null; u.conMapa.value = c.map ? 1 : 0; u.paso.value = paso; u.opacidad.value = c.opacidad ?? 1
+        usadas.add(c.map); u.tMap.value = c.map ?? null; u.conMapa.value = c.map ? 1 : 0; u.paso.value = paso; u.opacidad.value = c.opacidad ?? 1; u.enNegro.value = c.enNegro ? 1 : 0
         const h = parseInt((c.tinte ?? '#ffffff').slice(1), 16); u.tinte.value.set((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255)
         u.valor.value.set(1, a.roughness ?? 0.5, a.metalness ?? 0, 1)
         uv.setXY(0, u0, v0); uv.setXY(1, u1, v0); uv.setXY(2, u1, v1); uv.setXY(3, u0, v1); uv.needsUpdate = true

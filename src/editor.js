@@ -31,13 +31,13 @@ function leer() {
 
 // Lo impreso en este momento: clave de la zona, imagen y caja en la plantilla
 function impresos(e) {
-  const v = C.versiones[e.version], p = de(C.pechos, e.pecho), m = de(C.mangas, e.mangas)
+  const v = C.versiones[e.version], p = de(C.pechos, e.pecho), m = de(C.mangas, e.mangas), enNegro = o => !!de(C.bases, e.base).cremaEnNegro && !o?.fija
   return [
     ...m.cajas.map((caja, i) => ({ clave: 'mangas', parte: i, imagen: m.imagen, tinte: m.tinte, caja, zona: { ...caja, ancho: m.ancho ?? caja.ancho, alto: m.alto ?? caja.alto } })), // sin el margen vacío del componente
-    { clave: 'pecho', imagen: C.marca, caja: p.marca },
+    { clave: 'pecho', imagen: C.marca, caja: p.marca, enNegro: enNegro() },
     { clave: 'escudo', imagen: de(C.escudos, e.escudo).imagen, caja: p.escudo },
-    ...TRES.filter(l => v[l]).map(l => ({ clave: l, imagen: de(SPONSORS, e[l]).imagen, caja: v[l][e[l]] })),
-    ...(v.miami.length ? [{ clave: 'miami', imagen: de(C.miami, e.miami).imagen, caja: v.miami[e.miamiLugar], oculto: !e.miamiVisible }] : []),
+    ...TRES.filter(l => v[l]).map(l => ({ clave: l, imagen: de(SPONSORS, e[l]).imagen, caja: v[l][e[l]], enNegro: enNegro(de(SPONSORS, e[l])) })),
+    ...(v.miami.length ? [{ clave: 'miami', imagen: de(C.miami, e.miami).imagen, caja: v.miami[e.miamiLugar], oculto: !e.miamiVisible, enNegro: enNegro(de(C.miami, e.miami)) }] : []),
   ]
 }
 
@@ -47,7 +47,7 @@ export const armarCapas = (capas, e) => {
   return Promise.all([
     capas.imagen(b.imagen, entera, { acabado: 'sublimado' }),
     b.impreso && capas.imagen(b.impreso, entera, { acabado: b.acabado ?? 'mate' }),
-    ...impresos(e).map(i => (!i.oculto || e.insinuar) && capas.imagen(i.imagen, i.caja, { acabado: 'mate', tinte: i.tinte, opacidad: i.oculto ? 0.35 : 1 })),
+    ...impresos(e).map(i => (!i.oculto || e.insinuar) && capas.imagen(i.imagen, i.caja, { acabado: 'mate', tinte: i.tinte, enNegro: i.enNegro, opacidad: i.oculto ? 0.35 : 1 })),
     letrero(e, b),
   ])
 }
@@ -118,7 +118,11 @@ function filas(e, k) {
   if (k === 'dorsal') return [ // sin opciones: se escribe
     ['Name', null, e.nombre, t => { e.nombre = limpiar.nombre(t) }], ['Number', null, e.numero, t => { e.numero = limpiar.numero(t) }], lista('Version', C.dorsales, 'dorsal'),
   ]
-  return [lista('Design', C.bases, 'base')]
+  return [['Design', C.bases.map(o => [o.id, o.nombre]), e.base, id => {
+    const de0 = { ...C.inicial, ...de(C.bases, e.base).propio }, a = { ...C.inicial, ...de(C.bases, id).propio }
+    for (const c of ['dorsal', 'escudo']) if (e[c] === de0[c]) e[c] = a[c]
+    e.base = id
+  }]]
 }
 const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)', base: 'Base' })[k]
 // Lo que ocupan el nombre y el número, para encontrarlos con el cursor

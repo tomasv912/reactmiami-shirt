@@ -20,13 +20,13 @@ function letra(estilo, c) {
   if (estilo.numeros[c]) return { ...estilo.numeros[c], k: estilo.letra / estilo.numero, s: null }
   return signo(c, estilo.letra)
 }
-function renglon(glifos, { pie, borde, ancho, escala = 1, separacion = 0, centro = 0 }, { borde: color, simbolo }) {
+function renglon(glifos, { pie, borde, ancho, escala = 1, separacion = 0, centro = 0 }, { borde: color, simbolo, tinta = D.tinta }) {
   const largo = glifos.reduce((s, g) => s + g.a * (g.k ?? 1) + separacion, -separacion), k = Math.min(escala, ancho / largo) // lo largo se achica
   const apoyo = pie - centro * (escala - k) // el número achicado queda centrado en su lugar
   const pasar = hacer => { let u = -largo / 2; for (const g of glifos) { x.save(); x.translate(MITAD, apoyo - Y0); x.scale(k, k); x.translate(u, 0); x.scale(g.k ?? 1, g.k ?? 1); if (g.d) hacer(g); x.restore(); u += g.a * (g.k ?? 1) + separacion } }
   // borde por fuera, como en Figma: primero todos los bordes y encima las letras
   pasar(g => { if (g.liso) return; x.strokeStyle = color; x.lineWidth = borde * 2 / (g.k ?? 1); x.lineJoin = 'miter'; x.miterLimit = 4; x.stroke(trazo(g.d)) })
-  pasar(g => { x.fillStyle = D.tinta; x.fill(trazo(g.d)); if (g.s) { x.fillStyle = simbolo; x.fill(trazo(g.s)) } })
+  pasar(g => { x.fillStyle = tinta; x.fill(trazo(g.d)); if (g.s) { x.fillStyle = simbolo; x.fill(trazo(g.s)) } })
 }
 export function letrero(e, base) {
   const { estilo: i, separacion = 0, sube = 0, numero } = C.dorsales.find(o => o.id === e.dorsal), estilo = DORSALES[i]
