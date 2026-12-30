@@ -52,7 +52,7 @@ Todo lo que el cliente puede elegir está en `src/disenos.js`. Las posiciones y 
 - **Dorsales:** `scripts/dorsales.py` pasa las secciones "Dorsales" de Figma (SVG) a trazos en `src/dorsales.js`; `src/dorsal.js` dibuja con ellos el nombre y el número. Los colores salen de cada base (`dorsal`) y el lugar y tamaño, de `dorsal` en `src/disenos.js`. Los acentos se escriben sin tilde.
 - **Acabados:** sublimado, vinilo mate, vinilo brillante y metalizado.
 
-`disenos/miami/` tiene el diseño, el parche y el HDRI; `disenos/tela/`, las texturas de la tela (`scripts/tela.py`). La plantilla se regenera con `scripts/plantilla.py` si cambian los UV.
+`disenos/miami/` tiene el diseño, el parche y el HDRI; `disenos/tela/`, las texturas de la tela y del rib de algodón del cuello, los puños y el triangulito (`scripts/tela.py`; el ancho de los canales es `RIB` en `src/layers.js` y su relieve, `cuello` en `src/config.js`). La plantilla se regenera con `scripts/plantilla.py` si cambian los UV.
 
 - `src/layers.js`: compone las capas en GPU y las suma al material.
 - `src/editor.js`: personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela, visible solo de frente; con el cursor encima, o al tocarlo, aparece su panel; con un clic o al cambiar algo queda fijo hasta cerrarlo (`filas` define qué se elige en cada uno, `lugares` dónde va cada círculo). La luz que recorre los impresos se regula en `brillo`, en `src/config.js`.

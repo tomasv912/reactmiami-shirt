@@ -13,22 +13,10 @@ nodo = lambda mat, nombre: M[mat].node_tree.nodes[nombre].image
 crudo = lambda i: i.packed_files[0].packed_file.data
 foto = lambda i, modo='RGB': np.asarray(Image.open(io.BytesIO(crudo(i))).convert(modo)).astype(np.float32) / 255
 lineal = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
-chica = lambda a: a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2, -1).mean((1, 3)).squeeze()
 guardar = lambda a, n: Image.fromarray((np.clip(a, 0, 1) * 255).round().astype(np.uint8)).save(f'{out}/{n}', optimize=True)
 
 # Parche. El diseño no sale de acá: viene de Figma y pasa por preparar.py
 open(out + '/parche.png', 'wb').write(crudo(nodo('Tag', 'Image Texture')))
-
-# Stiff: Blender usa el normal map como altura de un Bump. Acá se calcula el normal equivalente. RG = normal, B = roughness
-alt = chica(lineal(foto(nodo('Stiff', 'Image Texture.002'))) @ np.array([.2126, .7152, .0722]))
-bump = M['Stiff'].node_tree.nodes['Bump'].inputs
-escala = M['Stiff'].node_tree.nodes['Mapping'].inputs['Scale'].default_value[0]
-k = bump['Distance'].default_value * bump['Strength'].default_value / (3.2 / escala / alt.shape[0]) / 2  # 3.2 = unidades de mundo por unidad de UV
-gx, gy = (np.roll(alt, -1, 1) - np.roll(alt, 1, 1)) * k, (np.roll(alt, 1, 0) - np.roll(alt, -1, 0)) * k
-z = 1 / np.sqrt(gx ** 2 + gy ** 2 + 1)
-rug = chica(lineal(foto(nodo('Stiff', 'Image Texture.001'), 'L')))
-print('Stiff: pendiente media', np.abs(gx).mean(), 'roughness', rug.min(), rug.mean(), rug.max())
-guardar(np.dstack([-gx * z * .5 + .5, -gy * z * .5 + .5, rug]), 'stiff.png')
 
 # Hilo: RG = normal, B = opacidad (con la rampa del nodo)
 r = [e.position for e in M['Sewing'].node_tree.nodes['Color Ramp'].color_ramp.elements]

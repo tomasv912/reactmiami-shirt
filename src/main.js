@@ -65,7 +65,7 @@ function addLights(list) {
 }
 
 // ---------- Valores del panel ----------
-const fino = { uTejidoN: { value: null }, uTejidoR: { value: null }, uArrugas: { value: null }, uRaso: { value: new THREE.Vector4() }, uRayas: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
+const fino = { uRib: { value: repetida('./disenos/tela/rib.png', renderer) }, uTejidoN: { value: null }, uTejidoR: { value: null }, uArrugas: { value: null }, uRaso: { value: new THREE.Vector4() }, uRayas: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
 const telas = new Map(), texturasDe = id => { // se cargan recién cuando se usan
   const t = CATALOGO.telas[id]; if (!telas.has(id)) telas.set(id, [t.normal, t.roughness, t.arrugas.normal].map(u => repetida(u, renderer)))
   return telas.get(id)
@@ -242,7 +242,7 @@ try {
       m.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'parche.png'), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); encima(8)
     } else if (nombre === 'Sewing') {
       vestir(m, capas, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
-    } else if (nombre === 'Stiff') vestir(m, capas, 'stiff', CONFIG.texturas + 'stiff.png', fino, renderer)
+    } else if (nombre === 'Stiff') vestir(m, capas, 'stiff', null, fino, renderer)
     else { vestir(m, capas, 'tela', null, fino, renderer); deTela.push(m); if (rol !== 'camiseta') encima(2) }
     if (rol === 'camiseta' && nombre === 'Remera_quads') editor?.conectar(tela, o.geometry)
     const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; scene.add(malla)

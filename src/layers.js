@@ -91,23 +91,26 @@ export class Capas {
 // Devuelve los uniforms para poder ajustarlos en vivo.
 export const repetida = (url, renderer, flipY = false) => { const t = new THREE.TextureLoader().load(url, () => renderer.userData.pintar?.()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flipY; t.anisotropy = 8; return t }
 
+// Rib de algodón: repeticiones de la imagen (8 canales) en el ancho de la plantilla. 56 = un canal cada 2,8 mm
+const RIB = '56.0', SURCO = 'mix(1.0, fino.b / 0.92, min(uFino.x, 1.5))' // 0.92 = promedio de la imagen: de lejos el color no cambia
+
 export function vestir(material, capas, tipo, mapa, valores, renderer) {
   const antes = material.onBeforeCompile, clave = material.customProgramCacheKey()
   const uniforms = {
     uPropio: material.userData.propio = { value: new THREE.Vector4(0, 0, 0, 0) }, // un color fijo en vez del diseño (los tubitos); w: si se usa
     uColor: { value: capas.color.texture }, uImpreso: { value: capas.material.texture },
     ...valores,
-    ...(tipo === 'tela' ? {} : { uMapa: { value: repetida(mapa, renderer, true) } }), // las texturas de la tela vienen en `valores`: se cambian en vivo
+    ...(tipo === 'hilo' ? { uMapa: { value: repetida(mapa, renderer, true) } } : {}), // las demás texturas vienen en `valores`
   }
   const uvPlantilla = tipo === 'hilo' ? 'uv1' : 'uv' // el hilo trae dos UV: puntada y plantilla
   material.onBeforeCompile = (s, r) => {
     antes(s, r); Object.assign(s.uniforms, uniforms)
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vPlantilla, vFino; ${tipo === 'hilo' ? 'attribute vec2 uv1;' : ''}`)
       // vFino: UV de Blender (v hacia arriba) girada 90°, como el nodo Mapping
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x)${tipo === 'stiff' ? ' * 10.0' : ''};`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x);`)
     s.fragmentShader = s.fragmentShader.replace('? 1.0 : 0.22;', '? 1.0 : 0.22 + uFino.z * 0.95;') // y con más luz
       .replace('#include <common>', `#include <common>
-      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela, uPropio; uniform vec3 uArr, uFino; uniform vec4 uRaso; uniform vec2 uRayas; // uRaso: rugosidad, metal, celdas, profundidad de las tiras
+      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${{ tela: 'uTejidoN, uTejidoR, uArrugas, uRib', stiff: 'uRib', hilo: 'uMapa' }[tipo]}; uniform vec4 uTela, uPropio; uniform vec3 uArr, uFino; uniform vec4 uRaso; uniform vec2 uRayas; // uRaso: rugosidad, metal, celdas, profundidad de las tiras
       uniform vec4 uCaja, uZona, uBordado; uniform sampler2D uBordadoC, uBordadoN; // uBordado: lugar del escudo.
       // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
       // Inclina la normal según una textura con coordenadas q (la v de la textura crece hacia arriba en q)
@@ -122,6 +125,9 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
         if (!gl_FrontFacing) pintura = mix(pintura, vec3(1.0), uFino.z); // el revés de la tela, más claro
         diffuseColor.rgb = mix(pow((pintura + 0.055) / 1.055, vec3(2.4)), pintura / 12.92, lessThanEqual(pintura, vec3(0.04045)));
         ${tipo === 'tela' ? `vec3 impreso = gl_FrontFacing ? texture2D(uImpreso, vPlantilla).rgb : vec3(0.0);
+        // El triangulito del cuello es de la misma malla que el cuerpo, pero va en rib
+        vec3 fino = texture2D(uRib, vPlantilla * ${RIB}).rgb; float enRib = (1.0 - step(0.045, vPlantilla.y)) * mix(1.0, uTela.z, impreso.r);
+        diffuseColor.rgb *= mix(1.0, ${SURCO}, enRib);
         // La trama se apaga cuando cada punto ocupa menos de unos 3 píxeles: evita el moiré
         vec2 paso = fwidth(vPlantilla) * uTela.x * uRaso.z;
         vec2 qb = (vPlantilla - uBordado.xy) / max(uBordado.zw - uBordado.xy, 1e-5), dbx = dFdx(qb), dby = dFdy(qb);
@@ -131,28 +137,30 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
           diffuseColor.rgb = mix(diffuseColor.rgb, hilos.rgb, hilos.a);
         }
         float cosido = relieve.z;
-        float trama = (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));
+        float trama = step(0.045, vPlantilla.y) * (1.0 - cosido) * mix(1.0, uTela.z, impreso.r) * (1.0 - smoothstep(0.28, 0.6, max(paso.x, paso.y)));
         // Tiras en bajo relieve: solo inclinan la normal en las dos paredes del canal, sin tocar color ni brillo
         float pared = 0.0;
         if (uRaso.w > 0.0 && gl_FrontFacing && vPlantilla.y > 0.045) {
           float x = fract(vPlantilla.x * uRayas.x + uRayas.y) - 0.5, w = max(fwidth(vPlantilla.x) * uRayas.x, 1e-5);
           float ancho = 0.06, real = max(ancho, w * 1.5); // de lejos la pared se ensancha y se suaviza, para que no titile
           pared = sign(x) * (1.0 - smoothstep(0.0, real, abs(abs(x) - 0.19))) * ancho / real * uRaso.w * (1.0 - cosido) * (1.0 - impreso.r);
-        }` : `vec3 fino = texture2D(uMapa, vFino).rgb;`}
+        }` : tipo === 'stiff' ? `vec3 fino = texture2D(uRib, vPlantilla * ${RIB}).rgb; // canales verticales; de lejos se promedian solos
+        diffuseColor.rgb *= ${SURCO};` : 'vec3 fino = texture2D(uMapa, vFino).rgb;'}
         ${tipo === 'hilo' ? 'diffuseColor.rgb = max(diffuseColor.rgb - 0.18, 0.0); diffuseColor.a = fino.b; if (fino.b < 0.01) discard;' : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + {
-        tela: 'roughnessFactor = clamp(roughnessFactor * uRaso.x * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0) * trama), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g; roughnessFactor = mix(roughnessFactor, 0.5, cosido);',
-        stiff: 'roughnessFactor = fino.b;', hilo: 'roughnessFactor = uFino.y;' }[tipo])
+        tela: 'roughnessFactor = clamp(roughnessFactor * uRaso.x * mix(1.0, texture2D(uTejidoR, vPlantilla * uTela.x).g * 1.08, min(uTela.y, 1.0) * trama), 0.04, 1.0) * (1.0 - impreso.r) + impreso.g; roughnessFactor = mix(mix(roughnessFactor, 0.92, enRib * (1.0 - impreso.r)), 0.5, cosido);',
+        stiff: 'roughnessFactor = 0.92;', hilo: 'roughnessFactor = uFino.y;' }[tipo])
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (tipo === 'tela' ? `if (gl_FrontFacing) {
           vec2 n = (texture2D(uTejidoN, vPlantilla * uTela.x).xy * 2.0 - 1.0) * uTela.y * trama;
           n += (texture2D(uArrugas, vPlantilla * uArr.x).xy * 2.0 - 1.0) * (uArr.y + uArr.z * clamp(vPliegue, 0.0, 1.0)) * (1.0 - impreso.r * min(uRaso.y * 8.0, 1.0)); // el vinilo alisa el satinado
-          n.x -= pared * 0.32;
+          n.x -= pared * 0.32; n += (fino.xy * 2.0 - 1.0) * uFino.x * enRib;
           const float e = 1.25 / 2048.0; // borde del impreso: pendiente de su cobertura
           n -= vec2(texture2D(uImpreso, vPlantilla + vec2(e, 0.0)).r - texture2D(uImpreso, vPlantilla - vec2(e, 0.0)).r,
                     texture2D(uImpreso, vPlantilla - vec2(0.0, e)).r - texture2D(uImpreso, vPlantilla + vec2(0.0, e)).r) * 0.45 * uTela.w * (1.0 - hilos.a);
           n = mix(n, (relieve.xy * 2.0 - 1.0) * 1.7, cosido);
           normal = inclinar(normal, -vViewPosition, vec2(vPlantilla.x, -vPlantilla.y), n);
-        }` : `if (gl_FrontFacing) normal = inclinar(normal, -vViewPosition, vFino, (fino.xy * 2.0 - 1.0)${tipo === 'stiff' ? ' * uFino.x' : ''});`))
+        }` : tipo === 'stiff' ? 'normal = inclinar(normal, -vViewPosition, vec2(vPlantilla.x, -vPlantilla.y), (fino.xy * 2.0 - 1.0) * uFino.x);' // también del lado de adentro
+        : 'if (gl_FrontFacing) normal = inclinar(normal, -vViewPosition, vFino, fino.xy * 2.0 - 1.0);'))
     // Una luz blanca que cruza lo seleccionable, y la zona que está bajo el cursor encendida
     if (tipo === 'tela') s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (gl_FrontFacing && vPlantilla.y > 0.045 && uZona.y + uZona.w > 0.0) {

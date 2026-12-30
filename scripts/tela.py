@@ -43,3 +43,17 @@ alt = np.fft.ifft2(np.fft.fft2(alt) * np.exp(-(fr / 150) ** 2)).real
 gx, gy = (np.roll(alt, -1, 1) - np.roll(alt, 1, 1)) * 4, (np.roll(alt, -1, 0) - np.roll(alt, 1, 0)) * 4
 v = np.dstack([-gx, gy, np.ones_like(gx)]); v /= np.linalg.norm(v, axis=2, keepdims=True)
 Image.fromarray(((v * .5 + .5) * 255).round().astype(np.uint8)).save(OUT + 'raso-arrugas-normal.png', optimize=True)
+
+# Rib de algodón (cuello, puños y tapeta): 8 canales verticales. RG = normal OpenGL, B = luz que llega (surcos oscuros y fibra)
+S = 512; n = 8; yy, xx = np.mgrid[0:S, 0:S] / S; rng = np.random.default_rng(3)
+fy, fx = np.fft.fftfreq(S)[:, None] * S, np.fft.fftfreq(S)[None] * S
+def fibra(ax, ay): z = np.fft.ifft2(np.fft.fft2(rng.normal(size=(S, S))) * np.exp(-(fx / ax) ** 2 - (fy / ay) ** 2)).real; return z / z.std()
+x = xx * n + .008 * fibra(3, 10); c = np.abs((x % 1) - .5) * 2                                # 0 = lomo, 1 = surco
+lomo = np.sqrt(np.clip(1 - (c * .97) ** 2.6, 0, 1))
+lado = ((x % 1) - .5); punto = np.cos(2 * np.pi * (yy * 26 + np.abs(lado) * 1.1))             # la V de cada punto del tejido
+alt = lomo + (.03 * punto + .03 * fibra(110, 110) + .02 * fibra(40, 40)) * lomo
+gx, gy = (np.roll(alt, -1, 1) - np.roll(alt, 1, 1)) * S / n / 2, (np.roll(alt, -1, 0) - np.roll(alt, 1, 0)) * S / n / 2
+v = np.dstack([-gx * .32, gy * .32, np.ones_like(gx)]); v /= np.linalg.norm(v, axis=2, keepdims=True)
+luz = np.clip(.42 + .58 * lomo ** .8 + (.03 * punto + .025 * fibra(60, 60)) * lomo, 0, 1)
+Image.fromarray((np.dstack([v[..., 0] * .5 + .5, v[..., 1] * .5 + .5, luz]) * 255).round().astype(np.uint8)).save(OUT + 'rib.png', optimize=True)
+print('Rib: luz media', luz.mean())
