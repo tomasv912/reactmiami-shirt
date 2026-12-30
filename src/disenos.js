@@ -28,7 +28,7 @@ export const CATALOGO = {
     { id: '3', nombre: 'Base 3', vivos: ['vivos-3'] },
   ],
   // Los colores de cada modelo, en el orden de la barra. `muestra`: el cuadradito. `cuello`: el símbolo de la nuca, en vinilo.
-  // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `propio`: con qué arranca ese color, si no se eligió otra cosa.
+  // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `tubitos` (opcional): su color; si no, el del diseño en ese lugar. `propio`: con qué arranca ese color, si no se eligió otra cosa.
   bases: [
     { modelo: '1', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' } },
     { modelo: '1', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
@@ -38,7 +38,7 @@ export const CATALOGO = {
     { modelo: '2', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'rosa', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true, propio: { mangas: 'patron-negro' } },
     { modelo: '3', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' }, propio: { dorsal: '2' } },
     { modelo: '3', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'naranja', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true, propio: { dorsal: '2', escudo: 'rosa-verde' } },
-    { modelo: '3', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#53e5d0,#f765b8 60%,#000)', cuello: 'crema', dorsal: { borde: '#fff5dc', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: 1700, propio: { dorsal: '2' } },
+    { modelo: '3', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#53e5d0,#f765b8 60%,#000)', cuello: 'verde', dorsal: { borde: '#fff5dc', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: 1930, tubitos: '#000000', propio: { dorsal: '2' } },
   ].map(b => ({ ...b, id: `base-${b.modelo}-${b.color}`, imagen: `${D}base-${b.modelo}-${b.color}.webp`, impreso: `${D}cuello-${b.cuello}.png`, acabado: 'mate' })),
   // Cómo se llamaban antes de agruparlas en modelos, para lo que haya quedado guardado en el navegador
   basesViejas: { 'base-1': 'base-1-degrade', 'base-2': 'base-1-rosa', 'base-3': 'base-2-rosa', 'base-4': 'base-3-crema' },

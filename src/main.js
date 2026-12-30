@@ -194,7 +194,10 @@ const bordados = new Map(), cargarBordado = url => {
   return bordados.get(url)
 }
 // Cada modelo lleva sus vivos: cambian junto con el diseño
-const vivos = [], mostrarVivos = () => { const { modelo } = CATALOGO.bases.find(b => b.id === estado.base), si = CATALOGO.modelos.find(m => m.id === modelo).vivos; for (const [rol, malla] of vivos) malla.visible = si.includes(rol) }
+const vivos = [], mostrarVivos = () => {
+  const { modelo, tubitos } = CATALOGO.bases.find(b => b.id === estado.base), si = CATALOGO.modelos.find(m => m.id === modelo).vivos, h = parseInt((tubitos ?? '#000000').slice(1), 16)
+  for (const [rol, malla] of vivos) { malla.visible = si.includes(rol); malla.material.userData.propio.value.set((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255, tubitos ? 1 : 0) }
+}
 const componer = () => {
   const b = bordado(estado), texturas = cargarBordado(b.url)
   return capas.componer(async () => (await Promise.all([armarCapas(capas, estado), texturas]))[0], CATALOGO.acabados).then(async listo => {

@@ -14,7 +14,9 @@ from PIL import Image, ImageFilter
 src, out, color = (*sys.argv[1:], 'fff3de')[:3]
 im = np.asarray(Image.open(src).convert('RGBA')).astype(np.int16).copy(); H, W = im.shape[:2]
 rgb = im[..., :3]
-vacio = Image.fromarray((((im[..., 3] < 128) | (rgb.min(2) > 240)) * 255).astype(np.uint8))
+# lo vacío es lo transparente; si el PNG no trae transparencia, lo casi blanco
+hueco = im[..., 3] < 128
+vacio = Image.fromarray(((hueco if hueco.any() else rgb.min(2) > 240) * 255).astype(np.uint8))
 borde = np.asarray(vacio.filter(ImageFilter.MaxFilter(9))) > 0  # come el halo de compresión del borde
 lleno, n = ~borde, 0
 P = lambda a, d, e: np.roll(np.pad(a, [(1, 1), (1, 1)] + [(0, 0)] * (a.ndim - 2)), d, e)[1:-1, 1:-1]

@@ -94,6 +94,7 @@ export const repetida = (url, renderer, flipY = false) => { const t = new THREE.
 export function vestir(material, capas, tipo, mapa, valores, renderer) {
   const antes = material.onBeforeCompile, clave = material.customProgramCacheKey()
   const uniforms = {
+    uPropio: material.userData.propio = { value: new THREE.Vector4(0, 0, 0, 0) }, // un color fijo en vez del diseño (los tubitos); w: si se usa
     uColor: { value: capas.color.texture }, uImpreso: { value: capas.material.texture },
     ...valores,
     ...(tipo === 'tela' ? {} : { uMapa: { value: repetida(mapa, renderer, true) } }), // las texturas de la tela vienen en `valores`: se cambian en vivo
@@ -106,7 +107,7 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvPlantilla = ${uvPlantilla}; vFino = vec2(uv.y - 1.0, uv.x)${tipo === 'stiff' ? ' * 10.0' : ''};`)
     s.fragmentShader = s.fragmentShader.replace('? 1.0 : 0.22;', '? 1.0 : 0.22 + uFino.z * 0.95;') // y con más luz
       .replace('#include <common>', `#include <common>
-      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela; uniform vec3 uArr, uFino; uniform vec4 uRaso; uniform vec2 uRayas; // uRaso: rugosidad, metal, celdas, profundidad de las tiras
+      varying vec2 vPlantilla, vFino; uniform sampler2D uColor, uImpreso, ${tipo === 'tela' ? 'uTejidoN, uTejidoR, uArrugas' : 'uMapa'}; uniform vec4 uTela, uPropio; uniform vec3 uArr, uFino; uniform vec4 uRaso; uniform vec2 uRayas; // uRaso: rugosidad, metal, celdas, profundidad de las tiras
       uniform vec4 uCaja, uZona, uBordado; uniform sampler2D uBordadoC, uBordadoN; // uBordado: lugar del escudo.
       // uZona: x = posición de la luz, y = su fuerza, w = zona encendida
       // Inclina la normal según una textura con coordenadas q (la v de la textura crece hacia arriba en q)
@@ -117,6 +118,7 @@ export function vestir(material, capas, tipo, mapa, valores, renderer) {
       }`)
       .replace('#include <map_fragment>', `
         vec3 pintura = texture2D(uColor, vPlantilla).rgb;
+        pintura = mix(pintura, uPropio.rgb, uPropio.a);
         if (!gl_FrontFacing) pintura = mix(pintura, vec3(1.0), uFino.z); // el revés de la tela, más claro
         diffuseColor.rgb = mix(pow((pintura + 0.055) / 1.055, vec3(2.4)), pintura / 12.92, lessThanEqual(pintura, vec3(0.04045)));
         ${tipo === 'tela' ? `vec3 impreso = gl_FrontFacing ? texture2D(uImpreso, vPlantilla).rgb : vec3(0.0);
