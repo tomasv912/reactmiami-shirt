@@ -7,7 +7,7 @@ export class Tela {
     const t = new Tela(); t.params = params; await t.conectar()
     const plana = (g, claves) => Object.fromEntries(claves.map(k => [k, [new Float32Array(g.attributes[k].array), g.attributes[k].itemSize]]))
     const r = await t.pedir({ crear: { ...plana(proxy, ['position', '_loose', '_sleeve', '_rigid']), index: [new Uint32Array(proxy.index.array), 1] }, params: { ...params }, mallas: mallas.map(g => plana(g, ['position', 'normal'])) })
-    t.tris = r.tris; t.pos = r.pos; t.side = r.lado; t.quieta = false; t.ms = 0; t.yaw = 0
+    t.tris = r.tris; t.pos = r.pos; t.side = r.lado; t.quieta = false; t.ms = 0; t.yaw = 0; t.lapso = 1 / 60; t.rapidez = 0; t.cuando = 0
     t.texture = new THREE.DataTexture(r.tex, r.lado * 2, r.lado, THREE.RGBAFormat, THREE.FloatType); t.texture.needsUpdate = true
     mallas.forEach((g, i) => { for (const k of [0, 1]) { g.setAttribute('cIdx' + k, new THREE.BufferAttribute(r.enlaces[i].idx[k], 4)); g.setAttribute('cWgt' + k, new THREE.BufferAttribute(r.enlaces[i].wgt[k], 4)) } })
     t.ordenes = []; t.dt = 0; t.giro = { active: false, dx: 0, dy: 0 }
@@ -39,6 +39,7 @@ export class Tela {
   touch(h, motion, dir) { if (h) { this.orden('tocar', { i: h.i, point: h.point.toArray() }, motion.toArray(), dir.toArray()); this.tocada = true } else if (this.tocada) { this.orden('tocar', null); this.tocada = false } }
   girar(a) { this.orden('girar', a) }
   poner(a) { this.orden('poner', a) }
+  sacudir(f) { if (f) this.orden('sacudir', f) }
   impulso(v) { this.orden('impulso', v) }
 
   // Un pedido por vez. Devuelve true si llegó una pose nueva desde la última llamada.
@@ -53,10 +54,23 @@ export class Tela {
       this.ocupada = false
       this.quieta = r.quieta && !this.ordenes.length
       if (!r.movida) return
+      const ahora = performance.now(); this.lapso = Math.min(0.05, Math.max(0.008, (ahora - this.cuando) / 1000)); this.cuando = ahora
+      if (this.seguir) this.comparar(r.pos)
       this.viejo = { tex: this.texture.image.data, pos: this.pos }
       this.texture.image.data = r.tex; this.texture.needsUpdate = true; this.pos = r.pos; this.yaw = r.yaw; this.nueva = true
       this.ms += (r.ms - this.ms) * 0.1
     })
+    if (this.rapidez && performance.now() - this.cuando > 60) this.rapidez = 0 // dejaron de llegar poses: está quieta
     return nueva
   }
+
+  // Para el motion blur: guarda la pose anterior y cuánto se movió lo más rápido (unidades por segundo)
+  comparar(pos) {
+    const { data, width, height } = this.texture.image; let m = 0
+    if (!this.previa) this.previa = new THREE.DataTexture(new Float32Array(data.length), width, height, THREE.RGBAFormat, THREE.FloatType)
+    this.previa.image.data.set(data); this.previa.needsUpdate = true
+    for (let i = 0; i < pos.length; i += 9) { const x = pos[i] - this.pos[i], y = pos[i + 1] - this.pos[i + 1], z = pos[i + 2] - this.pos[i + 2]; m = Math.max(m, x * x + y * y + z * z) }
+    this.rapidez = Math.sqrt(m) / this.lapso
+  }
+  olvidar() { this.comparar(this.pos) }
 }

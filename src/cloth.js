@@ -302,10 +302,26 @@ export class Cloth {
     r.yaw = yaw; r.yawVel = 0; r.goal = null; this.still = 0
   }
 
+  // Un sacudón leve: la prenda cabecea, vuelve a su lugar, y una ráfaga corta le revuelve la tela
+  sacudir(fuerza) {
+    const r = this.root; this.racha = fuerza; this.semilla = Math.random() * 6; this.lado = -(this.lado ?? 1); this.still = 0
+    if (Math.abs(r.yawVel) < 0.6) { r.goal ??= r.yaw; r.yawVel += this.lado * 1.5 * fuerza } // si ya venía girando, no la frena
+    r.offVel.y += 0.35 * fuerza
+  }
+  turbulencia(W, a) {
+    const P = this.pos, N = this.normal, sin = Math.sin, s = this.semilla, t = this.rachaT = (this.racha > 0 ? this.rachaT ?? 0 : 0) + STEP; a *= this.racha
+    for (let i = 0, o = 0; i < this.n; i++, o += 3) {
+      const l = this.loose[i], x = P[o], y = P[o + 1], z = P[o + 2], f = a * l * (0.35 + 0.65 * l)
+      const w = sin(x * 5.2 + y * 4.1 + t * 17 + s) * 0.6 + sin(z * 6.3 - x * 3.1 + y * 6.7 - t * 23 + s * 2) * 0.5
+      W[o] += f * (N[o] * w + 0.3 * sin(y * 4 + t * 19 + s)); W[o + 1] += f * N[o + 1] * w; W[o + 2] += f * N[o + 2] * w
+    }
+    this.racha *= Math.exp(-STEP * 4.5); if (this.racha < 0.02) this.racha = this.rachaT = 0
+  }
+
   // Quieta y sin nadie tocándola, no hay nada que calcular
   get idle() {
     const r = this.root
-    return !this.params.brisa && this.still > 40 && !this.drag && !(this.hover?.fade > 0.02) && r.goal == null && Math.abs(r.yawVel) < 0.002 && Math.abs(r.pitchTo - r.pitch) < 0.0005
+    return !this.params.brisa && !this.racha && this.still > 40 && !this.drag && !(this.hover?.fade > 0.02) && r.goal == null && Math.abs(r.yawVel) < 0.002 && Math.abs(r.pitchTo - r.pitch) < 0.0005
   }
 
   step(spin) {
@@ -355,6 +371,7 @@ export class Cloth {
       KK[i] = w * w; CC[i] = damp + (1 - smooth(L[i], 0, 0.35)) * 60; DD[i] = 1 / (1 + H * (CC[i] + airT) + H * H * (KK[i] + local))
     }
     const W = this.wind ??= new Float32Array(n * 3); this.blow(W, brisa / CM * caida * caida)
+    if (this.racha) { if (!brisa) { W.fill(0); this.t = 1 } this.turbulencia(W, 5 / CM * caida * caida) }
     let fast = 0
     const contacts = this.findContacts(), A = this.hitA, Z = this.hitB, T2 = THICK * THICK
     for (let s = 1; s <= SUB; s++) {

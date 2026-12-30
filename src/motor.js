@@ -23,6 +23,7 @@ export class Motor {
       if (orden === 'soltar') c.endDrag()
       if (orden === 'tocar') a ? c.touch(hit(a), vec(b), vec(d)) : c.touch(null)
       if (orden === 'poner') c.poner(a)
+      if (orden === 'sacudir') c.sacudir(a)
       if (orden === 'girar') c.root.goal = a
       if (orden === 'impulso') { c.root.goal = null; c.root.yawVel = THREE.MathUtils.clamp(c.root.yawVel + a, -9, 9) }
     }
