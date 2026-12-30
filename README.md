@@ -20,7 +20,7 @@ Cada dirección de diseño es un paquete aparte, listado en `src/direcciones.js`
 El .blend manda: geometría, materiales, luces, HDRI y texturas salen de ahí; el diseño viene de Figma. Las imágenes tienen que estar empaquetadas (File > External Data > Pack Resources).
 
 ```bash
-pip install bpy numpy pillow
+pip install bpy numpy scipy pillow
 ```
 
 ```bash
@@ -54,6 +54,16 @@ Se exportan las mallas visibles con modificador Armature. La más grande es la c
 - `src/ajustes.js`: panel de valores.
 - `src/main.js`: escena, luces, puntero y resolución automática.
 - `vendor/`: three.js 0.180.0.
+
+## Peso
+
+La página no usa los `.glb`, `.png` ni `.jpg`: baja su versión liviana, que está al lado (`.bin`, `.webp` y `.avif`). Hay que rehacerla cada vez que cambie un modelo o una imagen:
+
+```bash
+python scripts/optimizar.py
+```
+
+`src/modelo.js` lee los modelos. Primero se baja solo lo que se ve; el resto (las otras bases, los logos y la otra dirección) se va trayendo con la camiseta ya en pantalla. Al deployar conviene dar caché largo a `disenos/`, `models/` y `vendor/`.
 
 ## Diseños y capas
 

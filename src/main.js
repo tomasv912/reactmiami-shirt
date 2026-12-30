@@ -1,14 +1,14 @@
 import * as THREE from 'three'
-import { GLTFLoader } from '../vendor/GLTFLoader.js'
 import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
 import { CONFIG } from './config.js'
 import { drape } from './cloth.js'
+import { traer } from './modelo.js'
 import { Tela } from './tela.js'
 import { Capas, vestir, repetida } from './layers.js'
 import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
 import { DIRECCIONES } from './direcciones.js'
-import { crearEditor, armarCapas, inicial, bordado } from './editor.js'
+import { crearEditor, armarCapas, inicial, bordado, imagenes } from './editor.js'
 import { crearFijo } from './fijo.js'
 import { crearBarra } from './barra.js'
 
@@ -45,7 +45,7 @@ const panelDeLuz = (x, y, z, w, h) => {
 }
 studio.add(cielo)
 const rellenos = [panelDeLuz(-2.5, 2.2, 6, 5, 5), panelDeLuz(4, 0.5, 5, 2.5, 5)]
-const estudio = new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'estudio.png').then(map => { map.minFilter = THREE.LinearFilter; map.generateMipmaps = false; cielo.material.uniforms.map.value = map })
+const estudio = new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'estudio.webp').then(map => { map.minFilter = THREE.LinearFilter; map.generateMipmaps = false; cielo.material.uniforms.map.value = map })
 let ambiente = null, ambienteViejo = true
 function iluminar() {
   const l = V.luz, u = cielo.material.uniforms
@@ -68,7 +68,7 @@ function addLights(list) {
 }
 
 // ---------- Valores del panel ----------
-const fino = { uRib: { value: repetida('./disenos/tela/rib.png', renderer) }, uTejidoN: { value: null }, uTejidoR: { value: null }, uArrugas: { value: null }, uRaso: { value: new THREE.Vector4() }, uRayas: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
+const fino = { uRib: { value: repetida('./disenos/tela/rib.avif', renderer) }, uTejidoN: { value: null }, uTejidoR: { value: null }, uArrugas: { value: null }, uRaso: { value: new THREE.Vector4() }, uRayas: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
 const telas = new Map(), texturasDe = id => { // se cargan recién cuando se usan
   const t = CATALOGO.telas[id]; if (!telas.has(id)) telas.set(id, [t.normal, t.roughness, t.arrugas.normal].map(u => repetida(u, renderer)))
   return telas.get(id)
@@ -223,12 +223,11 @@ for (const d of DIRECCIONES) {
   const fijo = d.editable ? null : crearFijo(d, componer)
   if (CONFIG.editor) d.editor = crearEditor($('editor'), {
     camera, canvas, brillo: fino, refrescar, fijo, alCambiar: componer,
-    precargar: urls => capas.precargar(urls),
     mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1, otra: 1.1 }[lado] ?? 0) },
   })
   if (fijo) { Object.assign(d, fijo); continue }
   const estado = d.editor?.estado ?? inicial()
-  Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), elegirBase: id => d.editor.elegirBase(id) })
+  Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), imagenes, elegirBase: id => d.editor.elegirBase(id) })
 }
 editor = activa.editor; for (const d of DIRECCIONES) d.editor?.mostrar(d === activa)
 const barra = CONFIG.editor ? crearBarra($('editor'), { direcciones: sola ? [sola] : DIRECCIONES, alElegir: (d, id) => d.elegirBase(id), alCambiar: d => cambiarA(d) }) : null
@@ -236,40 +235,29 @@ barra?.mostrar(activa); barra?.marcar(activa.id)
 
 // Trae el modelo de una dirección y le arma la tela y los materiales. Una sola vez.
 const cargar = d => d.lista ??= (async () => {
-  const [gltf, ...otros] = await Promise.all([d.modelo, ...d.vivos ?? []].map((u, i) => new GLTFLoader().loadAsync(u, i || d !== activa || tela ? undefined : e => say(`Cargando ${(e.loaded / 1048576).toFixed(1)} MB`))))
-  for (const o of otros) gltf.scene.add(...o.scene.children)
-  gltf.scene.updateMatrixWorld(true)
-  let proxy = null, datos = {}; const mallas = []
-  gltf.scene.traverse(o => { if (o.userData.escena) { proxy = o; datos = JSON.parse(o.userData.escena) } })
-  gltf.scene.traverse(o => {
-    if (!o.isMesh || o === proxy) return
-    // con varios materiales, glTF parte la malla en un grupo con un hijo por material, en orden
-    const n = o.userData.materiales ? o : o.parent, nombres = (n.userData.materiales ?? '').split(',')
-    mallas.push({ o, rol: n.userData.rol, material: nombres[n === o ? 0 : n.children.indexOf(o)] })
-  })
-  const box = new THREE.Box3().setFromObject(proxy), c = box.getCenter(new THREE.Vector3())
+  const piezas = (await Promise.all([d.modelo, ...d.vivos ?? []].map(traer))).flat(), proxy = piezas.find(p => p.escena), datos = JSON.parse(proxy.escena), mallas = piezas.filter(p => p !== proxy)
+  proxy.geometry.computeBoundingBox(); const box = proxy.geometry.boundingBox.clone(), c = box.getCenter(new THREE.Vector3())
   if (!areas.length) { // las luces son las de la primera: todas las direcciones comparten el estudio
     addLights(datos.luces); scene.children.forEach(o => { if (o.isLight || o.type === 'Object3D') o.position.sub(c) })
     V.luz.hdri ??= datos.hdri ?? 1; for (const m of [V.material, ...Object.values(CONFIG.materiales)]) m.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
   }
-  for (const o of [proxy, ...mallas.map(m => m.o)]) o.geometry.applyMatrix4(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z).multiply(o.matrixWorld))
-  const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.o.geometry), V.tela), grupo = new THREE.Group(), vivos = []
+  for (const { geometry } of piezas) geometry.translate(-c.x, -c.y, -c.z)
+  const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.geometry), V.tela), grupo = new THREE.Group(), vivos = []
   grupo.visible = false
-  for (const { o, rol, material: nombre } of mallas) {
+  for (const { geometry, rol, material: nombre } of mallas) {
     const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), suya)
     const encima = k => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k }) // apoyado sobre la tela, sin que lo atraviese
     if (nombre === 'Tag') {
-      m.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'parche.png'), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); encima(8)
+      m.map = Object.assign(await new THREE.TextureLoader().loadAsync(CONFIG.texturas + 'parche.webp'), { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }); encima(8)
     } else if (nombre === 'Sewing') {
-      vestir(m, capas, 'hilo', CONFIG.texturas + 'hilo.png', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
+      vestir(m, capas, 'hilo', CONFIG.texturas + 'hilo.webp', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
     } else if (nombre === 'Stiff' && rol !== 'sleeves') vestir(m, capas, 'stiff', null, fino, renderer)
     else { vestir(m, capas, 'tela', null, fino, renderer, rol === 'sleeves'); m.roughness = V.material.rugosidad; deTela.push(m); if (rol !== 'camiseta') encima(2) } // la franja del hombro va en rib, con lo impreso encima
-    if (rol === 'camiseta' && nombre === 'Remera_quads') d.editor?.conectar(suya, o.geometry)
-    const malla = new THREE.Mesh(o.geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; grupo.add(malla)
+    if (rol === 'camiseta' && nombre === 'Remera_quads') d.editor?.conectar(suya, geometry)
+    const malla = new THREE.Mesh(geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; grupo.add(malla)
     if (d.catalogo.modelos.some(m => m.vivos.includes(rol))) vivos.push([rol, malla])
   }
   giro.add(grupo); Object.assign(d, { grupo, tela: suya, mallas: vivos, half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) })
-  if (d.imagenes) capas.precargar(d.imagenes())
   return d
 })().catch(e => { d.lista = null; throw e })
 
@@ -343,8 +331,11 @@ try {
     } else if (!dibujo) seguidos = 0
     if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}`) }
   })
-  // Con la primera ya en pantalla, la otra se va preparando: al elegirla entra enseguida
-  if (!sola && CONFIG.editor) setTimeout(() => { for (const d of DIRECCIONES) if (d !== activa) cargar(d).catch(() => {}) }, 1500)
+  // Recién con la primera en pantalla se baja lo demás, de lo más probable a lo menos: primero lo que falta de esta dirección, después la otra
+  if (CONFIG.editor) setTimeout(async () => {
+    await capas.precargar(activa.imagenes())
+    for (const d of sola ? [] : DIRECCIONES) if (!d.grupo) { await cargar(d).then(() => Promise.all([d.armar(capas), cargarBordado(d.bordado().url)])).catch(() => {}); await capas.precargar(d.imagenes()) }
+  }, 500)
   // Para pruebas: avance exacto, sin depender del reloj
   if (LOCAL) window.__app = { get editor() { return editor }, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, DIRECCIONES, cambiarA, giro, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
     async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }

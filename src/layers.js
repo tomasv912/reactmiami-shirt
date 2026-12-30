@@ -50,7 +50,10 @@ export class Capas {
     return this.cache.get(url)
   }
 
-  precargar(urls) { for (const u of urls) this.textura(u).catch(() => {}) }
+  async precargar(urls) { // de a tres, para no taparle la conexión a lo que se pida en el momento
+    const l = [...new Set(urls)], bajar = async () => { while (l.length) await this.textura(l.shift()).catch(() => {}) }
+    await Promise.all([bajar(), bajar(), bajar()])
+  }
 
   async imagen(url, lugar, extra) {
     const map = await this.textura(url), r = map.image.height / map.image.width, w = Math.min(lugar.ancho, (lugar.alto ?? Infinity) / r)

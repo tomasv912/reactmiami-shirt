@@ -58,6 +58,7 @@ export const marco = ({ x, y, ancho, alto }) => { const k = C.bordado.margen / 2
 export const bordado = e => {
   return { url: de(C.escudos, e.escudo).bordado, caja: marco(impresos(e).find(x => x.clave === 'escudo').caja) }
 }
+export const imagenes = () => [SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso, ...(o.imagenes ?? [])]).filter(Boolean)
 export const inicial = () => ({ ...C.inicial })
 
 // ---------- Qué se puede cambiar ----------
@@ -148,7 +149,7 @@ const CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 
 const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda', dorsal: 'espalda' }
 
 // `fijo` (opcional): el estado de una dirección con los sponsors fijos. Ahí solo se escriben el nombre y el número.
-export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, precargar, refrescar, fijo: ajeno }) {
+export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, refrescar, fijo: ajeno }) {
   const estado = ajeno?.estado ?? leer(), sitios = () => ajeno ? [LUGAR_DORSAL] : lugares(estado), circulos = new Map()
   let visible = true, tela = null, puntos = null, abierto = null, encima = null, tamano = [1, 1], escala = 1, alto = 1
 
@@ -322,7 +323,6 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, pr
     medir(w, h) { tamano = [w, h]; alto = h / 1.3; if (abierto) acomodar(abierto) },
     conectar(t, geometria) {
       tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()
-      if (!ajeno) precargar([SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso, ...(o.imagenes ?? [])]).filter(Boolean))
     },
   }
 }
