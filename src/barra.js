@@ -49,7 +49,7 @@ export function crearBarra(raiz, { direcciones, alElegir, alCambiar }) {
       n.hidden = !l[i]; if (!l[i]) return
       n.style.setProperty('--muestra', l[i].muestra); n.setAttribute('aria-label', l[i].nombre); n.setAttribute('aria-pressed', l[i] === b); n.onclick = () => elegir(l[i].id, varios ? 0 : i - l.indexOf(b) > 0 ? 1 : -1)
     })
-    anterior.hidden = siguiente.hidden = !varios // con un solo modelo se elige directo en los cuadraditos
+    anterior.hidden = siguiente.hidden = !varios // con un solo modelo se elige directo en los colores
     const t = varios ? modelos.find(m => m.id === b.modelo).nombre : b.nombre; if (t !== leido.textContent) rotulo(t, d)
     const grupo = dir.id + b.modelo; if (visto && grupo !== visto) entrar(d); visto = grupo
   }

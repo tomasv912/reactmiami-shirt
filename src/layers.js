@@ -1,19 +1,20 @@
 import * as THREE from 'three'
 
 // Compone las capas en GPU sobre dos texturas:
-//   color    (4096) lo que se ve
-//   material (2048) R = cobertura del impreso, G = roughness, B = metalness (premultiplicados)
+//   color    (4096; 2048 en celulares) lo que se ve
+//   material (la mitad) R = cobertura del impreso, G = roughness, B = metalness (premultiplicados)
 // Se redibuja solo cuando cambia algo: la animación no paga nada por la cantidad de capas.
-export const LADO = 4096
+export const LADO = 4096 // las posiciones se miden siempre en esta plantilla, tenga la textura el tamaño que tenga
 
 export class Capas {
-  constructor(renderer) {
-    this.renderer = renderer
-    const max = renderer.capabilities.maxTextureSize, rt = lado => {
-      const t = new THREE.WebGLRenderTarget(lado, lado, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
-      t.texture.anisotropy = renderer.capabilities.getMaxAnisotropy(); return t
+  constructor(renderer, lado = LADO) {
+    this.renderer = renderer; this.liviana = lado < LADO
+    const max = renderer.capabilities.maxTextureSize, rt = l => {
+      const t = new THREE.WebGLRenderTarget(l, l, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
+      t.texture.anisotropy = this.liviana ? 4 : renderer.capabilities.getMaxAnisotropy(); return t
     }
-    this.color = rt(Math.min(LADO, max)); this.material = rt(Math.min(LADO / 2, max))
+    this.color = rt(Math.min(lado, max)); this.material = rt(Math.min(lado / 2, max))
+    this.nivel = Math.log2(LADO / 2 / this.material.width) // cuántos mipmaps menos tiene
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1)
     this.scene = new THREE.Scene()
     // Se mezcla en sRGB, igual que Figma o Photoshop; el material lo pasa a lineal al leerlo.
@@ -39,6 +40,7 @@ export class Capas {
   }
 
   textura(url) {
+    if (this.liviana) url = url.replace(/\/((?:base|cuello)-[^/]+)$/, '/2k/$1') // las de plantilla completa; las genera scripts/optimizar.py
     if (!this.cache.has(url)) {
       const p = new THREE.ImageLoader().loadAsync(url).then(img => {
         const t = new THREE.Texture(img); t.flipY = false; t.premultiplyAlpha = true
@@ -92,7 +94,7 @@ export class Capas {
 
 // Suma color compuesto, tejido e impresos. `tipo`: 'tela', 'stiff' (cuello y puños) o 'hilo'.
 // Devuelve los uniforms para poder ajustarlos en vivo.
-export const repetida = (url, renderer, flipY = false) => { const t = new THREE.TextureLoader().load(url, () => renderer.userData.pintar?.()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flipY; t.anisotropy = 8; return t }
+export const repetida = (url, renderer, flipY = false) => { const t = new THREE.TextureLoader().load(url, () => renderer.userData.pintar?.()); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.flipY = flipY; t.anisotropy = renderer.userData.anisotropia ?? 8; return t }
 
 // Rib de algodón: repeticiones de la imagen (8 canales) en el ancho de la plantilla. 56 = un canal cada 2,8 mm
 const RIB = '56.0', SURCO = 'mix(1.0, fino.b / 0.92, min(uFino.x, 1.5))' // 0.92 = promedio de la imagen: de lejos el color no cambia
@@ -168,7 +170,7 @@ export function vestir(material, capas, tipo, mapa, valores, renderer, rib = fal
     // Una luz blanca que cruza lo seleccionable, y la zona que está bajo el cursor encendida
     if (tipo === 'tela') s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (gl_FrontFacing && vPlantilla.y > 0.045 && uZona.y + uZona.w > 0.0) {
-        float halo = (textureLod(uImpreso, vPlantilla, 3.0).r + textureLod(uImpreso, vPlantilla, 4.0).r + textureLod(uImpreso, vPlantilla, 5.0).r) / 3.0;
+        float halo = (${[3, 4, 5].map(n => `textureLod(uImpreso, vPlantilla, ${(n - capas.nivel).toFixed(1)}).r`).join(' + ')}) / 3.0;
         float franja = (-vViewPosition.x + vViewPosition.y * -0.35 - uZona.x) / 0.17, luz = exp(-franja * franja) * uZona.y;
         vec2 cerca = smoothstep(uCaja.xy - 0.006, uCaja.xy, vPlantilla) * (1.0 - smoothstep(uCaja.zw, uCaja.zw + 0.006, vPlantilla));
         totalEmissiveRadiance += vec3(luz * (impreso.r * 1.1 + halo * 0.45) + uZona.w * cerca.x * cerca.y * (impreso.r * 0.16 + halo * 0.12));

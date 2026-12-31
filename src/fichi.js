@@ -4,7 +4,7 @@ const D = './disenos/fichi/'
 
 const REACT = { imagen: D + 'react.webp', caja: caja(320.07, 735, 331.9, 122.8) } // los recortes traen 6 px de aire por lado
 const ESCUDO = { imagen: D + 'escudo-miami26.webp', bordado: D + 'escudo-miami26', caja: caja(438.3, 437.75, 95.5, 131.25) }
-const franja = (borde, tela, dibujo) => `linear-gradient(90deg,${borde} 25%,${tela} 25% 42%,${dibujo} 42% 58%,${tela} 58% 75%,${borde} 75%)` // el cuadradito es la franja del hombro
+const franja = (borde, tela, dibujo) => `linear-gradient(90deg,${borde} 34%,${tela} 34% 66%,${dibujo} 66%)` // el color de la barra: los tres de la franja del hombro
 
 // Sponsors de la espalda de la Base 6, en celeste. `y`: el renglón de Figma
 const atras = y => ({
@@ -17,7 +17,7 @@ export const FICHI = {
   version: CATALOGO.dorsales.find(d => d.id === '3'),
   dorsal: { tinta: '#957724', bordes: { nombre: [['#990061', 4], ['#ffffff', 2]], numero: [['#990061', 10], ['#ffffff', 5]] } },
   modelos: [{ id: 'fichi', vivos: ['relieve', 'relieve_mangas'] }],
-  // `muestra` y `nombre`: el cuadradito y el texto de la barra. `impresos`: vinilos, de abajo hacia arriba
+  // `muestra` y `nombre`: el círculo de color y el texto de la barra. `impresos`: vinilos, de abajo hacia arriba
   bases: [
     { muestra: franja('#957724', '#73ccff', '#ff6e9d'), impresos: [{ imagen: D + 'etiqueta-1.webp', caja: caja(149.98, 1185.12, 230.96, 60.94) }] },
     { muestra: franja('#ffffff', '#73ccff', '#ff6e9d'), impresos: [{ imagen: D + 'neon-2.webp', caja: caja(389.61, 654.94, 180.2, 69.8) }] },

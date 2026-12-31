@@ -4,6 +4,7 @@
 
 - models/*.glb    -> models/*.bin   mismas mallas, con los números redondeados (posición: menos de 0,001 cm) y comprimidas. Las lee src/modelo.js.
 - PNG y JPG       -> .webp sin pérdida; las texturas de relieve suave, .avif de alta calidad.
+- base-* y cuello-* -> 2k/, la mitad de grandes: las que usan los celulares.
 Los originales quedan al lado: la página no los usa, pero son la entrada de los demás scripts.
 """
 import glob, gzip, json, os, struct
@@ -49,8 +50,13 @@ def imagen(ruta):
     else: salida = base + '.webp'; im.save(salida, lossless=True, quality=100, method=6)
     return ruta, salida
 
+def mitad(ruta): # se achica con la transparencia premultiplicada, para que los bordes no se ensucien
+    carpeta, nombre = os.path.split(ruta); os.makedirs(carpeta + '/2k', exist_ok=True); salida = f'{carpeta}/2k/{nombre}'
+    im = Image.open(ruta); im = im.convert('RGBa').resize((2048, 2048), Image.LANCZOS).convert('RGBA') if 'A' in im.getbands() else im.convert('RGB').resize((2048, 2048), Image.LANCZOS)
+    im.save(salida, quality=92, method=6); return ruta, salida
+
 if __name__ == '__main__':
     with Pool(4) as p:
-        r = p.map(modelo, sorted(glob.glob('models/*.glb'))) + p.map(imagen, sorted(glob.glob('disenos/*/*.png') + glob.glob('disenos/*/*.jpg')), 1)
+        r = p.map(modelo, sorted(glob.glob('models/*.glb'))) + p.map(imagen, sorted(glob.glob('disenos/*/*.png') + glob.glob('disenos/*/*.jpg')), 1) + p.map(mitad, sorted(glob.glob('disenos/*/base-*.webp') + glob.glob('disenos/*/cuello-*.webp')), 1)
     for a, b in r: print(f'{os.path.getsize(a) // 1024:6} KB -> {os.path.getsize(b) // 1024:5} KB  {b}')
     print('total', *(f'{sum(map(os.path.getsize, l)) / 1e6:.2f} MB' for l in zip(*r)))

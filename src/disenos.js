@@ -27,7 +27,7 @@ export const CATALOGO = {
     { id: '2', nombre: 'Base 2', vivos: ['vivos-2'], propio: { version: 'abajo', sponsor: 'databricks', sponsor2: 'neon', miami: 'negra', escudo: 'rosa-verde', mangas: 'patron-palmeras-negro', dorsal: '2' } },
     { id: '3', nombre: 'Base 3', vivos: ['vivos-3'], propio: { version: 'frente', sponsor: 'neon', sponsor2: 'databricks', miami: 'lisa', miamiLugar: 0, escudo: 'blanco', mangas: 'logo-negro', dorsal: '3' } },
   ],
-  // Los colores de cada modelo, en el orden de la barra; el primero es el de arranque. `muestra`: el cuadradito. `cuello`: el símbolo de la nuca, en vinilo.
+  // Los colores de cada modelo, en el orden de la barra; el primero es el de arranque. `muestra`: el círculo. `cuello`: el símbolo de la nuca, en vinilo.
   // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `tubitos` (opcional): su color; si no, el del diseño en ese lugar.
   bases: [
     { modelo: '1', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#fa9a01', simbolo: '#f765b8', simbolos: { 2: '#53e5d0' } } },

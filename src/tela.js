@@ -3,13 +3,13 @@ import { tocar } from './cloth.js'
 
 // La tela vista desde la página: la simulación corre en otro hilo y acá solo llega el resultado.
 export class Tela {
-  static async crear(proxy, mallas, params) {
-    const t = new Tela(); t.params = params; await t.conectar()
+  static async crear(proxy, mallas, params, precision) {
+    const t = new Tela(); t.params = params; t.vecinos = precision?.vecinos ?? 8; await t.conectar()
     const plana = (g, claves) => Object.fromEntries(claves.map(k => [k, [new Float32Array(g.attributes[k].array), g.attributes[k].itemSize]]))
-    const r = await t.pedir({ crear: { ...plana(proxy, ['position', '_loose', '_sleeve', '_rigid']), index: [new Uint32Array(proxy.index.array), 1] }, params: { ...params }, mallas: mallas.map(g => plana(g, ['position', 'normal'])) })
+    const r = await t.pedir({ crear: { ...plana(proxy, ['position', '_loose', '_sleeve', '_rigid']), index: [new Uint32Array(proxy.index.array), 1] }, params: { ...params }, precision, mallas: mallas.map(g => plana(g, ['position', 'normal'])) })
     t.tris = r.tris; t.pos = r.pos; t.side = r.lado; t.quieta = false; t.ms = 0; t.yaw = 0; t.lapso = 1 / 60; t.rapidez = 0; t.cuando = 0
     t.texture = new THREE.DataTexture(r.tex, r.lado * 2, r.lado, THREE.RGBAFormat, THREE.FloatType); t.texture.needsUpdate = true
-    mallas.forEach((g, i) => { for (const k of [0, 1]) { g.setAttribute('cIdx' + k, new THREE.BufferAttribute(r.enlaces[i].idx[k], 4)); g.setAttribute('cWgt' + k, new THREE.BufferAttribute(r.enlaces[i].wgt[k], 4)) } })
+    mallas.forEach((g, i) => { for (const k of r.enlaces[i].idx.keys()) { g.setAttribute('cIdx' + k, new THREE.BufferAttribute(r.enlaces[i].idx[k], 4)); g.setAttribute('cWgt' + k, new THREE.BufferAttribute(r.enlaces[i].wgt[k], 4)) } })
     t.ordenes = []; t.dt = 0; t.giro = { active: false, dx: 0, dy: 0 }
     return t
   }

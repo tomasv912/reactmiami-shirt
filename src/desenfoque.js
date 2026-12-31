@@ -6,8 +6,8 @@ const MARGEN = 12 // hasta cuántos texeles de velocidad se extiende hacia afuer
 const PANTALLA = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
 
 export class Desenfoque {
-  constructor(renderer, scene, camera, objeto, obturador) {
-    Object.assign(this, { renderer, scene, camera, objeto, obturador }); this.corte = true
+  constructor(renderer, scene, camera, objeto, obturador, vecinos = 8) {
+    Object.assign(this, { renderer, scene, camera, objeto, obturador, vecinos }); this.corte = true
     this.antesVP = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.mover = new THREE.Matrix4(); this.p = new THREE.Vector3(); this.q = new THREE.Vector3(); this.tam = new THREE.Vector2()
   }
   // Cambió la camiseta o su pose de golpe: ese salto no es movimiento
@@ -21,9 +21,9 @@ export class Desenfoque {
     this.vel = rt({ depthBuffer: true }); this.dil = [rt(), rt()]
     this.mVel = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, toneMapped: false, uniforms: { uCloth: { value: null }, uAntes: { value: null }, uLado: { value: 1 }, uVP: { value: new THREE.Matrix4() }, uVPAntes: { value: new THREE.Matrix4() }, k: { value: new THREE.Vector2() }, aspecto: { value: 1 }, tope: { value: 0.05 } },
-      vertexShader: `uniform highp sampler2D uCloth, uAntes; uniform int uLado; uniform mat4 uVP, uVPAntes; uniform vec2 k; attribute vec4 cIdx0, cIdx1, cWgt0, cWgt1; varying vec2 v;
+      vertexShader: `uniform highp sampler2D uCloth, uAntes; uniform int uLado; uniform mat4 uVP, uVPAntes; uniform vec2 k; attribute vec4 cIdx0, cWgt0${this.vecinos > 4 ? ', cIdx1, cWgt1' : ''}; varying vec2 v;
         vec3 una(highp sampler2D t, float i, vec3 p) { int n = int(i + 0.5); ivec2 c = ivec2((n % uLado) * 2, n / uLado); vec4 q = texelFetch(t, c + ivec2(1, 0), 0); return p + 2.0 * cross(q.xyz, cross(q.xyz, p) + q.w * p) + texelFetch(t, c, 0).xyz; }
-        vec3 pose(highp sampler2D t) { vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { s += cWgt0[i] * una(t, cIdx0[i], position); s += cWgt1[i] * una(t, cIdx1[i], position); } return s; }
+        vec3 pose(highp sampler2D t) { vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { s += cWgt0[i] * una(t, cIdx0[i], position); ${this.vecinos > 4 ? 's += cWgt1[i] * una(t, cIdx1[i], position);' : ''} } return s; }
         void main() {
           vec4 a = vec4(pose(uCloth), 1.0), p = uVP * a, t = uVP * vec4(pose(uAntes), 1.0), c = uVPAntes * a; vec2 n = p.xy / p.w;
           v = ((n - t.xy / t.w) * k.x + (n - c.xy / c.w) * k.y) * 0.5; gl_Position = p;

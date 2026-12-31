@@ -1,8 +1,16 @@
+// Celulares y tablets: se usa la versión liviana (CONFIG.movil). ?movil=1 la prueba en la compu y ?movil=0 la apaga
+const pide = new URLSearchParams(location.search).get('movil')
+export const MOVIL = pide ? pide !== '0' : matchMedia('(hover: none) and (pointer: coarse)').matches
+
 export const CONFIG = {
+  // textura: lado de la plantilla (las imágenes son las de disenos/*/2k). nitidez: píxeles por punto de pantalla, tope y con cuánto arranca.
+  // subpasos y vecinos: precisión de la simulación y de cómo la sigue la malla (en la compu, 8 y 8). calma: cuadros por segundo cuando solo se mueve la brisa
+  movil: { textura: 2048, nitidez: 2, arranque: 0.8, subpasos: 5, vecinos: 4, calma: 30 },
+
   texturas: './disenos/miami/',    // se generan con scripts/texturas.py
   ajustes: true,                   // panel de valores; false = lo saca de la página
   editor: true,                    // direcciones, bases y círculos para personalizar
-  brillo: { cada: 5, dura: 1.6, fuerza: 1 }, // la luz que marca lo que se puede cambiar: segundos entre pasadas, cuánto tarda y qué tan fuerte es                    // flechas para personalizar
+  brillo: { cada: 5, dura: 1.6, fuerza: 1 }, // la luz que marca lo que se puede cambiar: segundos entre pasadas, cuánto tarda y qué tan fuerte es
   zoom: { cerca: 4, lejos: 2.5 }, // scroll: acerca hasta 400% y aleja hasta 250%
 
   obturador: 1 / 40, // motion blur: segundos de movimiento que se ven en cada cuadro. Se prende en Ajustes, Cámara

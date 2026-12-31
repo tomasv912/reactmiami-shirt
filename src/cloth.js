@@ -9,14 +9,15 @@ import * as THREE from '../vendor/three.module.min.js' // ruta directa: el hilo 
 //  - La tela choca contra sí misma, para que los pliegues no se crucen.
 //  - Un torso invisible evita que el frente atraviese la espalda.
 export const CM = 39 // centímetros por unidad: la camiseta mide unos 74 cm de alto
-const SUB = 8, STEP = 1 / 60, H = STEP / SUB, RATE = 1 / STEP, THICK = 0.05
+const STEP = 1 / 60, RATE = 1 / STEP, THICK = 0.05
 const mix = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep
 const V = THREE.Vector3
 const MA = new Float64Array(9), w1 = new V(), a1 = new V(), b1 = new V(), q1 = new THREE.Quaternion()
 
 export class Cloth {
-  constructor(geometry, params) {
-    this.params = params
+  // `subpasos` y `vecinos`: con menos cuesta menos (celulares)
+  constructor(geometry, params, { subpasos = 8, vecinos = 8 } = {}) {
+    this.params = params; this.subpasos = subpasos; this.vecinos = vecinos
     // glTF puede duplicar vértices: los volvemos a unir por posición
     const gp = geometry.attributes.position, gi = geometry.index.array, seen = new Map(), remap = [], src = []
     for (let i = 0; i < gp.count; i++) {
@@ -174,15 +175,15 @@ export class Cloth {
     }
   }
 
-  // Pesos de la malla fina: 8 partículas por vértice, buscadas por vecindad (una manga nunca se pega al torso)
+  // Pesos de la malla fina: 8 partículas por vértice (4 en celulares), buscadas por vecindad (una manga nunca se pega al torso)
   bind(geometry) {
-    const p = geometry.attributes.position, nrm = geometry.attributes.normal, R = this.rest, K = 8, S = 0.12, grid = new Map()
+    const p = geometry.attributes.position, nrm = geometry.attributes.normal, R = this.rest, K = this.vecinos, S = 0.12, grid = new Map()
     const key = (x, y, z) => x + ',' + y + ',' + z, c = v => Math.floor(v / S)
     for (let i = 0; i < this.n; i++) { const k = key(c(R[i * 3]), c(R[i * 3 + 1]), c(R[i * 3 + 2])); (grid.get(k) ?? grid.set(k, []).get(k)).push(i) }
     const near = this.adj.map((l, i) => { // dos anillos
       const s = new Set([i, ...l]); for (const j of l) for (const k of this.adj[j]) s.add(k); return [...s]
     })
-    const idx = [0, 1].map(() => new Float32Array(p.count * 4)), wgt = [0, 1].map(() => new Float32Array(p.count * 4))
+    const mitades = K > 4 ? [0, 1] : [0], idx = mitades.map(() => new Uint16Array(p.count * 4)), wgt = mitades.map(() => new Float32Array(p.count * 4))
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = nrm.getX(i), ny = nrm.getY(i), nz = nrm.getZ(i)
       const d2 = j => (R[j * 3] - x) ** 2 + (R[j * 3 + 1] - y) ** 2 + (R[j * 3 + 2] - z) ** 2
@@ -197,7 +198,7 @@ export class Cloth {
       const w = list.slice(0, K).map(([, d]) => { const v = (1 - d / far) ** 2; sum += v; return v })
       w.forEach((v, k) => { idx[k >> 2][i * 4 + k % 4] = list[k][0]; wgt[k >> 2][i * 4 + k % 4] = v / sum })
     }
-    for (const k of [0, 1]) {
+    for (const k of mitades) {
       geometry.setAttribute('cIdx' + k, new THREE.BufferAttribute(idx[k], 4))
       geometry.setAttribute('cWgt' + k, new THREE.BufferAttribute(wgt[k], 4))
     }
@@ -327,6 +328,7 @@ export class Cloth {
 
   step(spin) {
     const { balanceo, doblado, memoria, amortiguacion, friccion, aire, cuello, brisa = 0 } = this.params, r = this.root, g = this.drag
+    const SUB = this.subpasos, H = STEP / SUB, tiron = 1 - 0.7 ** (8 / SUB)
     // Giro con peso: sigue al puntero sin saltos y frena solo
     if (spin.active) r.goal = null
     if (r.goal != null) { // giro pedido desde el panel, por el camino más corto
@@ -390,7 +392,7 @@ export class Cloth {
       }
       for (let i = 0; i < n * 3; i++) P[i] += U[i] * H
       if (g) for (const { i, w, from } of g.items) {
-        const o = i * 3, a = w * 0.3 * g.k
+        const o = i * 3, a = w * tiron * g.k
         P[o] += (from.x + g.now.x - P[o]) * a; P[o + 1] += (from.y + g.now.y - P[o + 1]) * a; P[o + 2] += (from.z + g.now.z - P[o + 2]) * a
       }
       for (let c = 0; c < ca.length; c++) {
@@ -435,11 +437,12 @@ export function tocar(ray, P, T) {
 
 // Inyecta la deformación en cualquier material de three (también en el de sombras)
 export function drape(material, cloth, shade = true) {
+  const ocho = cloth.vecinos > 4
   material.onBeforeCompile = s => {
     s.uniforms.uCloth = { value: cloth.texture }
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       uniform highp sampler2D uCloth;
-      attribute vec4 cIdx0, cIdx1, cWgt0, cWgt1;
+      attribute vec4 cIdx0, cWgt0${ocho ? ', cIdx1, cWgt1' : ''};
       ${shade ? 'attribute float _ao; varying float vAo, vPliegue; float pliegue;' : ''}
       vec3 qrot(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
       void clothAdd(float i, float w, vec3 p, vec3 n, inout vec3 op, inout vec3 on) {
@@ -450,7 +453,7 @@ export function drape(material, cloth, shade = true) {
       }
       void clothAll(vec3 p, vec3 n, out vec3 op, out vec3 on) {
         op = on = vec3(0.0);${shade ? ' pliegue = 0.0;' : ''}
-        for (int i = 0; i < 4; i++) { clothAdd(cIdx0[i], cWgt0[i], p, n, op, on); clothAdd(cIdx1[i], cWgt1[i], p, n, op, on); }
+        for (int i = 0; i < 4; i++) { clothAdd(cIdx0[i], cWgt0[i], p, n, op, on); ${ocho ? 'clothAdd(cIdx1[i], cWgt1[i], p, n, op, on);' : ''} }
       }`)
       .replace('#include <beginnormal_vertex>', `vec3 clothP, objectNormal; clothAll(position, normal, clothP, objectNormal);
         #ifdef USE_TANGENT
@@ -463,6 +466,6 @@ export function drape(material, cloth, shade = true) {
           reflectedLight.indirectDiffuse *= o * inner; reflectedLight.indirectSpecular *= o * inner;
           reflectedLight.directDiffuse *= mix(1.0, o, 0.6) * inner; reflectedLight.directSpecular *= o * inner; }`)
   }
-  material.customProgramCacheKey = () => 'tela' + shade + cloth.side
+  material.customProgramCacheKey = () => 'tela' + shade + cloth.side + ocho
   return material
 }

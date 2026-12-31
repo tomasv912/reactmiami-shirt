@@ -235,9 +235,10 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, re
   function acomodar(c) {
     const [w, h] = tamano, a = panel.offsetWidth, l = panel.offsetHeight, r = c.r ?? { x: w / 2, y: h / 2, x0: w / 2, x1: w / 2 }
     const der = Math.max(r.x1, r.x + 24) + 20, izq = Math.min(r.x0, r.x - 24) - 20 - a, medio = p.set(0, 0, 0).project(camera).x * w / 2 + w / 2
-    const x = r.x < medio - 30 && izq >= 12 || der + a > w - 12 && izq >= 12 ? izq : der
+    const x = w < 600 ? (w - a) / 2 : r.x < medio - 30 && izq >= 12 || der + a > w - 12 && izq >= 12 ? izq : der
     panel.style.left = Math.round(THREE.MathUtils.clamp(x, 12, Math.max(12, w - a - 12))) + 'px'
-    panel.style.top = Math.round(THREE.MathUtils.clamp(r.y - l / 2, 52, Math.max(52, h - l - 88))) + 'px'
+    panel.style.top = Math.round(THREE.MathUtils.clamp(w < 600 ? h : r.y - l / 2, // en el celular va abajo, sobre la barra: al costado taparía la camiseta
+      52, Math.max(52, h - l - 88))) + 'px'
   }
   // React Miami oculto se insinúa mientras se lo está mirando
   const insinuar = () => { const v = !estado.miamiVisible && (abierto ?? encima)?.clave === 'miami'; if (v !== !!estado.insinuar) { estado.insinuar = v; alCambiar() } }
@@ -246,7 +247,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, re
   const atar = (x, y) => {
     const { uv, idx, wgt } = puntos, u = x / LADO, v = y / LADO; let mejor = 0, d = Infinity
     for (let n = 0; n < uv.count; n++) { const q = (uv.getX(n) - u) ** 2 + (uv.getY(n) - v) ** 2; if (q < d) { d = q; mejor = n } }
-    return [0, 1].flatMap(k => [0, 1, 2, 3].map(c => [idx[k].getComponent(mejor, c) * 3, wgt[k].getComponent(mejor, c)]))
+    return idx.flatMap((_, k) => [0, 1, 2, 3].map(c => [idx[k].getComponent(mejor, c) * 3, wgt[k].getComponent(mejor, c)]))
   }
   function ubicar() {
     const hay = new Set()
@@ -333,7 +334,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, re
     cerrar: () => cerrar(false), get activa() { return (abierto ?? encima)?.clave }, circulo: (k, i = 0) => { const c = circulos.get(k + i); return c && !c.boton.hidden && { ...c.r, op: c.op } },
     medir(w, h) { tamano = [w, h]; alto = h / 1.3; if (abierto) acomodar(abierto) },
     conectar(t, geometria) {
-      tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1], wgt: [at.cWgt0, at.cWgt1] }; ubicar()
+      tela = t; const at = geometria.attributes; puntos = { uv: at.uv, idx: [at.cIdx0, at.cIdx1].filter(Boolean), wgt: [at.cWgt0, at.cWgt1].filter(Boolean) }; ubicar()
     },
   }
 }

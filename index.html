@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
 <meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; cada sponsor, la marca con el escudo, las mangas, React Miami y el nombre con el número llevan un círculo apoyado en la tela, que con el cursor encima muestra un panel para elegir sus variantes. Arriba se elige entre dos direcciones de diseño, cada una con su modelo; al cambiar, la camiseta gira y entra la otra. Una barra fija abajo cambia entre las bases y los colores de cada dirección. Con doble clic en el nombre o el número de la espalda se escribe otro. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&display=swap">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;overflow:hidden;background:#000;color:#fff;font:400 14px/20px Geist,system-ui,sans-serif}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;overflow:hidden;background:#000;color:#fff;font:400 12px/16px Geist,system-ui,sans-serif;touch-action:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 #escena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 #escena:focus-visible:not(.raton){outline:1px solid #fff;outline-offset:-1px}
 #ajustes{position:fixed;right:8px;top:4px;width:272px;max-height:calc(100% - 8px);display:flex;flex-direction:column}
 #ajustes[open]{background:#000}
-#ajustes::details-content{overflow:auto;scrollbar-width:thin;scrollbar-color:#fff #000}
+#ajustes::details-content{overflow:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#fff #000}
 summary{display:flex;align-items:center;height:36px;padding:0 12px;cursor:pointer;list-style:none;user-select:none}
 summary::-webkit-details-marker{display:none}
 #ajustes>summary{justify-content:flex-end;height:44px;margin-left:auto;width:max-content}
@@ -45,7 +45,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .circulo::before{content:'';position:absolute;inset:-12px;border-radius:50%}
 .circulo:is(:hover,.abierto){background:#fff}
 .circulo:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.opciones{position:absolute;display:flex;flex-direction:column;gap:12px;width:275px;padding:12px;border-radius:4px;background:rgb(255 255 255/.05);-webkit-backdrop-filter:blur(8px) brightness(.4);backdrop-filter:blur(8px) brightness(.4);font-weight:300;line-height:18px;pointer-events:auto;user-select:none}
+.opciones{position:absolute;display:flex;flex-direction:column;gap:12px;width:268px;padding:12px;border-radius:4px;background:rgb(255 255 255/.05);-webkit-backdrop-filter:blur(8px) brightness(.4);backdrop-filter:blur(8px) brightness(.4);font-weight:300;pointer-events:auto;user-select:none}
 :is(.circulo,.opciones)[hidden]{display:none}
 @keyframes aparece{from{opacity:0}}
 @keyframes entra{from{opacity:0;transform:translateY(8px)}}
@@ -54,9 +54,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .fila,.valor-opcion{display:flex;align-items:center;justify-content:space-between}
 .valor-opcion{width:150px}
 .valor-opcion span{flex:1;text-align:center;white-space:nowrap}
-.valor-opcion input{width:100%;height:18px;padding:0;text-align:center;background:none;border-bottom:1px solid rgb(255 255 255/.4)}
+.valor-opcion input{width:100%;height:16px;padding:0;text-align:center;background:none;border-bottom:1px solid rgb(255 255 255/.4)}
 .valor-opcion input:focus{outline:0;border-color:#fff}
 .titulo{font-weight:500}
+.opciones .fila:first-child{height:24px}
 :is(.opciones,.modelo) button{position:relative;flex:none;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.25);color:#fff;cursor:pointer;touch-action:manipulation;transition:background .15s,color .15s}
 :is(.opciones,.modelo) button::before{content:'';position:absolute;inset:-9px}
 .opciones .cruz{background:none}
@@ -65,9 +66,9 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 :is(.opciones,.modelo) button:focus-visible{outline:1px solid #fff;outline-offset:3px}
 :is(.opciones,.modelo) svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor}
 .despues svg{transform:scaleX(-1)}
-.barra{position:absolute;left:50%;bottom:24px;width:251px;margin-left:-125.5px;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:300;font-size:16px;line-height:21px;pointer-events:auto;user-select:none}
+.barra{position:absolute;left:50%;bottom:24px;width:251px;margin-left:-125.5px;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:300;pointer-events:auto;user-select:none}
 .barra[hidden],.direcciones[hidden]{display:none}
-.direcciones{position:absolute;left:50%;top:4px;transform:translateX(-50%);display:flex;font-weight:300;font-size:16px;line-height:21px;pointer-events:auto;user-select:none}
+.direcciones{position:absolute;left:50%;top:4px;transform:translateX(-50%);display:flex;font-weight:300;pointer-events:auto;user-select:none}
 .direcciones button{height:44px;padding:0 12px;border:0;background:none;color:#fff;font:inherit;white-space:nowrap;opacity:.5;cursor:pointer;touch-action:manipulation;transition:opacity .25s}
 .direcciones button:is(:hover,[aria-pressed=true]){opacity:1}
 .direcciones button[aria-busy=true]{animation:late .9s ease-in-out infinite alternate}
@@ -76,19 +77,32 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .modelo{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%}
 .modelo:has(button[hidden]){justify-content:center}
 .modelo button[hidden]{display:none}
+.modelo button{background:rgb(255 255 255/.05)}
 .modelo button,.colores button{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .cual{position:relative;white-space:pre;font-variant-numeric:tabular-nums}
 .cual i{display:inline-block;font-style:normal}
 .cual .sale{position:absolute;left:0;top:0}
 .leido{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.colores{position:relative;display:flex;gap:12px}
-.colores button{position:relative;width:15px;height:15px;padding:0;border:0;border-radius:2.625px;background:rgb(255 255 255/.15);opacity:.5;cursor:pointer;touch-action:manipulation;transition:opacity .25s}
+.colores{position:relative;display:flex;gap:9px}
+.colores button{position:relative;width:11.25px;height:11.25px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.15);opacity:.5;cursor:pointer;touch-action:manipulation;transition:opacity .25s}
 .colores button[hidden]{display:none}
-.colores button::before{content:'';position:absolute;inset:-6px -6px -14px}
-.colores button::after{content:'';position:absolute;inset:1.5px;border-radius:1.5px;background:var(--muestra)}
+.colores button::before{content:'';position:absolute;inset:-8px -4.5px -14px}
+.colores button::after{content:'';position:absolute;inset:1.125px;border-radius:50%;background:var(--muestra)}
 .colores button:is(:hover,[aria-pressed=true]){opacity:1}
 .colores button[aria-pressed=true]{box-shadow:inset 0 0 0 .5px #fff}
 .colores button:focus-visible{opacity:1;outline:1px solid #fff;outline-offset:2px}
+/* Celulares: lugar para los dedos, y sin desenfocar lo que está atrás, que obliga a repintar en cada cuadro */
+.movil .barra{bottom:calc(24px + env(safe-area-inset-bottom))}
+.movil .direcciones{top:calc(4px + env(safe-area-inset-top))}
+.movil #ajustes{top:calc(4px + env(safe-area-inset-top))}
+.movil :is(.circulo,.modelo button,.colores button){-webkit-backdrop-filter:none;backdrop-filter:none}
+.movil .opciones{gap:18px;background:#141414;-webkit-backdrop-filter:none;backdrop-filter:none}
+.movil .circulo::before{inset:-15px}
+.movil :is(.opciones,.modelo) button::before{inset:-14px}
+.movil .colores{gap:21px}
+.movil .colores button::before{inset:-12px -10.5px -16px}
+.movil .valor-opcion input{flex:none;width:200px;height:22px;margin:-3px -25px;font-size:16px;transform:scale(.75)} /* con menos de 16 px, el iPhone acerca la página al escribir */
+.movil #ajustes :is(input,select){font-size:16px}
 @media(prefers-reduced-motion:reduce){.circulo,.barra button,.opciones button,input[role=switch],input[role=switch]::after{transition:none}.opciones,.fila,.direcciones button{animation:none}}
 #estado{position:fixed;inset:0;margin:auto;width:max-content;max-width:90vw;height:20px;pointer-events:none}
 #estado[hidden]{display:none}

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
-import { CONFIG } from './config.js'
+import { CONFIG, MOVIL } from './config.js'
 import { drape } from './cloth.js'
 import { Desenfoque } from './desenfoque.js'
 import { traer } from './modelo.js'
@@ -16,6 +16,7 @@ import { crearBarra } from './barra.js'
 const $ = id => document.getElementById(id)
 const canvas = $('escena'), say = t => { $('estado').textContent = t; $('estado').hidden = !t }
 const V = CONFIG.valores, quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; if (quieto) V.tela.brisa = 0 // quien pidió menos movimiento, no la ve
+const LIVIANO = MOVIL ? CONFIG.movil : null; document.documentElement.classList.toggle('movil', MOVIL)
 const LOCAL = location.hostname === 'localhost'
 
 let renderer
@@ -23,7 +24,7 @@ try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 catch (err) { say('Este navegador no tiene WebGL activado'); throw err }
 let pintar = 3 // cuadros pendientes: si nada cambia, no se dibuja
 const refrescar = () => { pintar = 3 }
-renderer.userData = { pintar: refrescar }
+renderer.userData = { pintar: refrescar, anisotropia: LIVIANO ? 4 : 8 }
 RectAreaLightUniformsLib.init()
 
 const scene = new THREE.Scene()
@@ -108,15 +109,15 @@ const desplazar = (px, py) => { // lo que está bajo el cursor acompaña a la ma
 }
 
 // ---------- Tamaño y resolución ----------
-let calidad = 1 // baja sola si la placa no llega a 60 cuadros
+let calidad = LIVIANO?.arranque ?? 1 // baja sola si la placa no llega a 60 cuadros
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight
   if (!w || !h) return
-  const d = Math.max(1, THREE.MathUtils.clamp(devicePixelRatio, 1.5, 2) * calidad) // nunca menos que la pantalla común: más abajo se ven los bordes
+  const d = Math.max(1, THREE.MathUtils.clamp(devicePixelRatio, 1.5, LIVIANO?.nitidez ?? 2) * calidad) // nunca menos que la pantalla común: más abajo se ven los bordes
   renderer.setPixelRatio(d); renderer.setSize(w, h, false)
   camera.aspect = w / h; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(12 / V.camara.lente)) // sensor de 24 mm de alto
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  const distancia = Math.max(half.y * 1.3 / t, half.x * 1.22 / (t * camera.aspect)) + half.z
+  const distancia = Math.max(half.y * Math.max(1.3, h / Math.max(h - 136, 120)) / t, /* en pantallas bajas deja libre la barra */ half.x * 1.22 / (t * camera.aspect)) + half.z
   camera.position.set(vista.x, vista.y, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
   camera.updateProjectionMatrix(); for (const d of DIRECCIONES) d.editor?.medir(w, h); refrescar()
 }
@@ -125,12 +126,26 @@ const watchSize = new ResizeObserver(resize); watchSize.observe(canvas)
 // ---------- Puntero: sobre la camiseta se toca la tela, sobre el fondo se rota ----------
 const ray = new THREE.Raycaster(), plane = new THREE.Plane(), tmp = new THREE.Vector3(), prev = new THREE.Vector3()
 let mode = null, id = null, x = 0, y = 0, recorrido = 0, time = 0, over = false
+// Dos dedos: pellizcar acerca o aleja, y arrastrarlos juntos mueve la cámara
+const dedos = new Map(); let pinza = null
+const medirPinza = () => { const [a, b] = dedos.values(); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) } }
+const pellizcar = () => {
+  const p = medirPinza(), antes = zoom; desplazar(p.x - pinza.x, p.y - pinza.y)
+  zoom = THREE.MathUtils.clamp(zoom * p.d / pinza.d, 1 / CONFIG.zoom.lejos, CONFIG.zoom.cerca); pinza = p
+  const u = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / canvas.clientHeight * (1 / antes - 1 / zoom) // lo que está entre los dedos queda ahí
+  destino.x += (p.x - canvas.clientWidth / 2) * u; destino.y -= (p.y - canvas.clientHeight / 2) * u; encuadrar()
+}
+const soltarDedo = e => { if (dedos.delete(e.pointerId) && mode === 'pinza' && dedos.size < 2) mode = pinza = null }
 const aim = e => {
   const r = canvas.getBoundingClientRect()
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), camera)
   return tela.raycast(ray.ray)
 }
 canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'touch') {
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (dedos.size === 2 && tela && !girando) { tela.endDrag(); tela.touch(null); spin.active = false; canvas.setPointerCapture(e.pointerId); mode = 'pinza'; id = null; pinza = medirPinza(); return }
+  }
   if (!tela || girando || mode || e.button) return
   canvas.classList.add('raton') // el borde de foco es solo para quien llega con el teclado
   if (e.shiftKey) {
@@ -145,12 +160,15 @@ canvas.addEventListener('pointerdown', e => {
   recorrido = 0; canvas.style.cursor = 'grabbing'
 })
 canvas.addEventListener('pointermove', e => {
+  if (dedos.has(e.pointerId)) dedos.set(e.pointerId, { x: e.clientX, y: e.clientY })
   if (!tela || girando) return
+  if (mode === 'pinza') { pellizcar(); return }
   if (mode && e.pointerId !== id) return
   if (mode) recorrido += Math.abs(e.movementX) + Math.abs(e.movementY)
   if (mode === 'rotar') { spin.dx += (e.clientX - x) * 0.008; spin.dy += (e.clientY - y) * 0.003; x = e.clientX; y = e.clientY; return }
   if (mode === 'mover') { desplazar(e.clientX - x, e.clientY - y); x = e.clientX; y = e.clientY; return }
   if (!mode && e.shiftKey) { tela.touch(null); over = false; canvas.style.cursor = 'move'; return }
+  if (!mode && e.pointerType === 'touch') return
   const hit = aim(e)
   if (mode === 'tela') { if (ray.ray.intersectPlane(plane, tmp)) tela.moveDrag(tmp); return }
   canvas.style.cursor = !hit ? 'ew-resize' : editor?.texto(e.clientX, e.clientY) ? 'text' : 'grab'
@@ -163,6 +181,7 @@ canvas.addEventListener('pointermove', e => {
   over = !!hit
 })
 const release = e => {
+  soltarDedo(e)
   if (!mode || e.pointerId !== id) return
   if (mode === 'rotar' && recorrido < 4 && e.type === 'pointerup') editor?.cerrar() // un clic en el fondo cierra el panel
   tela.endDrag(); spin.active = false; mode = null; over = false
@@ -189,8 +208,8 @@ canvas.addEventListener('wheel', e => {
 
 // ---------- Direcciones ----------
 // Cada una tiene su modelo, su tela y lo que se eligió en ella. En pantalla hay una sola: `activa`.
-const capas = new Capas(renderer), giro = new THREE.Group(); scene.add(giro) // `giro`: solo para pasar de una a otra
-const desenfoque = new Desenfoque(renderer, scene, camera, giro, CONFIG.obturador)
+const capas = new Capas(renderer, LIVIANO?.textura), giro = new THREE.Group(); scene.add(giro) // `giro`: solo para pasar de una a otra
+const desenfoque = new Desenfoque(renderer, scene, camera, giro, CONFIG.obturador, LIVIANO?.vecinos)
 const pide = new URLSearchParams(location.search), sola = DIRECCIONES.find(d => d.id === pide.get('solo')), ULTIMA = 'camiseta-direccion'
 let guardada = null; try { guardada = localStorage.getItem(ULTIMA) } catch {}
 let activa = sola ?? DIRECCIONES.find(d => d.id === pide.get('d')) ?? DIRECCIONES.find(d => d.id === guardada) ?? DIRECCIONES[0], pedida = activa
@@ -246,7 +265,7 @@ const cargar = d => d.lista ??= (async () => {
     V.luz.hdri ??= datos.hdri ?? 1; for (const m of [V.material, ...Object.values(CONFIG.materiales)]) m.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
   }
   for (const { geometry } of piezas) geometry.translate(-c.x, -c.y, -c.z)
-  const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.geometry), V.tela), grupo = new THREE.Group(), vivos = []
+  const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.geometry), V.tela, LIVIANO ? { subpasos: LIVIANO.subpasos, vecinos: LIVIANO.vecinos } : undefined), grupo = new THREE.Group(), vivos = []
   grupo.visible = false
   for (const { geometry, rol, material: nombre } of mallas) {
     const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), suya)
@@ -294,6 +313,9 @@ async function cambiarA(d) {
   girando = false; cambiando = false; barra?.marcar(activa.id); barra?.mostrar(activa); editor?.mostrar(true)
 }
 
+// El sistema puede sacarle la placa a una pestaña que quedó atrás (pasa en los celulares): al volver se arma todo de nuevo
+canvas.addEventListener('webglcontextrestored', () => { ambienteViejo = true; componer(); refrescar() })
+
 // ---------- Arranque ----------
 try {
   const compuesta = componer()
@@ -326,12 +348,22 @@ try {
     if (desenfoque.dibujar(tela, dt, tela.seguir)) refrescar() // el último cuadro siempre queda nítido
     return true
   }
+  // En el celular, si nadie toca nada y solo corre la brisa, alcanza con la mitad de los cuadros: menos calor y batería
+  let tocado = 0, previo = 0; const calmo = t => LIVIANO && t - tocado > 2500 && !mode && !cambiando && fino.uZona.value.y === 0
+  for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(e, () => { tocado = performance.now() }, { capture: true, passive: true })
+  let peor = 0, enVano = 0 // si bajar la resolución no ayuda, el límite es otro (el modo ahorro va a 30): se deja como estaba
   renderer.setAnimationLoop(t => {
+    if (calmo(t) && t - previo < 1000 / LIVIANO.calma - 4) { seguidos = 0; return }
+    previo = t
     const dt = Math.min(reloj.getDelta(), 0.1), dibujo = cuadro(dt)
     // Resolución según lo que rinda la placa, medida solo en cuadros consecutivos
     if (dibujo && ++seguidos > 5) {
       media += (dt * 1000 - media) * 0.08; cuadros++
-      if (media > 21 && cuadros > 40 && calidad > 0.5 && renderer.getPixelRatio() > 1) { limite = calidad; calidad = Math.max(0.5, calidad * 0.85); cuadros = 0; media = 16; resize() }
+      if (media > 21 && cuadros > 40 && calidad > 0.5 && renderer.getPixelRatio() > 1 && enVano < 2) {
+        enVano = media > peor * 0.92 && peor ? enVano + 1 : 0; peor = media
+        if (enVano === 2) calidad = Math.min(1, calidad / 0.85 ** 2); else { limite = calidad; calidad = Math.max(0.5, calidad * 0.85) }
+        cuadros = 0; media = 16; resize()
+      }
       else if (media < 17.5 && cuadros > 400 && calidad < limite * 0.86) { calidad = Math.min(1, calidad / 0.85); cuadros = 0; resize() }
     } else if (!dibujo) seguidos = 0
     if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}`) }
@@ -339,9 +371,10 @@ try {
   // Recién con la primera en pantalla se baja lo demás, de lo más probable a lo menos: primero lo que falta de esta dirección, después la otra
   if (CONFIG.editor) setTimeout(async () => {
     await capas.precargar(activa.imagenes())
+    if (LIVIANO) { for (const d of sola ? [] : DIRECCIONES) if (!d.grupo) for (const u of [d.modelo, ...d.vivos ?? []]) await fetch(u).catch(() => {}); return } // la otra queda bajada y se arma recién al elegirla
     for (const d of sola ? [] : DIRECCIONES) if (!d.grupo) { await cargar(d).then(() => Promise.all([d.armar(capas), cargarBordado(d.bordado().url)])).catch(() => {}); await capas.precargar(d.imagenes()) }
   }, 500)
   // Para pruebas: avance exacto, sin depender del reloj
-  if (LOCAL) window.__app = { get editor() { return editor }, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, DIRECCIONES, cambiarA, giro, desenfoque, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
+  if (LOCAL) window.__app = { get editor() { return editor }, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, DIRECCIONES, cambiarA, giro, desenfoque, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad }, get zoom() { return zoom }, destino,
     async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }
 } catch (err) { console.error(err); say('No se pudo cargar la camiseta') }
