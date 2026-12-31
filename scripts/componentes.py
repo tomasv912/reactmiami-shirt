@@ -20,7 +20,7 @@ RECORTES = {
 }
 for nombre, (hoja, modo, x, y, w, h) in RECORTES.items():
     im = Image.open(f'{src}/{hoja}.png').convert('RGB'); m = 2
-    a = np.asarray(im.crop((round(x * 2) - m, round(y * 2) - m, round((x + w) * 2) + m, round((y + h) * 2) + m))).astype(float)
+    a = np.asarray(im.crop((round(x * 2) - m, round(y * 2) - m, round(x * 2) + round(w * 2) + m, round(y * 2) + round(h * 2) + m))).astype(float)
     if modo == 'tinta':
         fondo, tinta = a[0, 0], np.array([255, 243, 222.]); v = tinta - fondo
         alfa = np.clip(((a - fondo) @ v) / (v @ v), 0, 1); a[:] = tinta

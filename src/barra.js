@@ -36,9 +36,9 @@ export function crearBarra(raiz, { direcciones, alElegir, alCambiar }) {
     const l = [...colores.children].filter(n => !n.hidden); if (d < 0) l.reverse()
     l.forEach((n, i) => { n.getAnimations().forEach(a => a.cancel()); n.animate([{ opacity: 0, transform: `translateX(${d * 10}px) scale(.6)` }, {}], { duration: 400, delay: 50 + i * 60, easing: CURVA, fill: 'backwards' }) })
   }
-  const pasarModelo = d => () => { // el mismo color si ese modelo lo tiene; si no, el primero
+  const pasarModelo = d => () => { // con el último color que se le vio, o el primero
     const { modelos, bases } = dir.catalogo, b = actual(), n = modelos.length, m = modelos[(modelos.findIndex(x => x.id === b.modelo) + d + n) % n], l = bases.filter(x => x.modelo === m.id)
-    elegir((l.find(x => x.color === b.color) ?? l[0]).id, d)
+    elegir((l.find(x => x.id === dir.estado.otras?.[m.id]?.base) ?? l[0]).id, d)
   }
   anterior.onclick = pasarModelo(-1); siguiente.onclick = pasarModelo(1)
   let visto = ''

@@ -20,28 +20,26 @@ const ATRAS_ABAJO = { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto'
 export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
   // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base.
-  // `propio` (opcional): con qué opciones arranca al elegirla; lo que ya se cambió a mano no se toca.
+  // `propio`: la combinación con la que arranca cada base; lo que no dice sale de `inicial`. Lo que se cambia queda en esa base, para todos sus colores.
   // `vivos`: qué tubitos lleva el modelo. Los de la camiseta original o los de `vivos` en src/direcciones.js, por nombre de archivo.
   modelos: [
-    { id: '1', nombre: 'Base 1', vivos: ['relieve', 'relieve_mangas'] },
-    { id: '2', nombre: 'Base 2', vivos: ['vivos-2'] },
-    { id: '3', nombre: 'Base 3', vivos: ['vivos-3'] },
+    { id: '1', nombre: 'Base 1', vivos: ['relieve', 'relieve_mangas'], propio: { version: 'react', sponsor: 'react-3', sponsor2: 'databricks', sponsor3: 'neon', pecho: 'vertical', escudo: 'negro-rosa', dorsal: '1' } },
+    { id: '2', nombre: 'Base 2', vivos: ['vivos-2'], propio: { version: 'abajo', sponsor: 'databricks', sponsor2: 'neon', miami: 'negra', escudo: 'rosa-verde', mangas: 'patron-palmeras-negro', dorsal: '2' } },
+    { id: '3', nombre: 'Base 3', vivos: ['vivos-3'], propio: { version: 'frente', sponsor: 'neon', sponsor2: 'databricks', miami: 'lisa', miamiLugar: 0, escudo: 'blanco', mangas: 'logo-negro', dorsal: '3' } },
   ],
-  // Los colores de cada modelo, en el orden de la barra. `muestra`: el cuadradito. `cuello`: el símbolo de la nuca, en vinilo.
-  // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `tubitos` (opcional): su color; si no, el del diseño en ese lugar. `propio`: con qué arranca ese color, si no se eligió otra cosa.
+  // Los colores de cada modelo, en el orden de la barra; el primero es el de arranque. `muestra`: el cuadradito. `cuello`: el símbolo de la nuca, en vinilo.
+  // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `tubitos` (opcional): su color; si no, el del diseño en ese lugar.
   bases: [
     { modelo: '1', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' } },
-    { modelo: '1', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
     { modelo: '1', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#fe7ab7,#ffd663)', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' } },
+    { modelo: '1', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
     { modelo: '2', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'naranja', dorsal: { borde: '#ffd563', simbolo: '#fa9a01' } },
     { modelo: '2', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'naranja', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
-    { modelo: '2', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'rosa', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true, propio: { mangas: 'patron-negro' } },
-    { modelo: '3', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' }, propio: { dorsal: '2' } },
-    { modelo: '3', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'naranja', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true, propio: { dorsal: '2', escudo: 'rosa-verde' } },
-    { modelo: '3', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#53e5d0,#f765b8 60%,#000)', cuello: 'verde', dorsal: { borde: '#fff5dc', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: 1930, tubitos: '#000000', propio: { dorsal: '2' } },
+    { modelo: '2', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'rosa', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
+    { modelo: '3', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'naranja', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
+    { modelo: '3', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#53e5d0,#f765b8 60%,#000)', cuello: 'verde', dorsal: { borde: '#fff5dc', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: 1930, tubitos: '#000000' },
+    { modelo: '3', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' } },
   ].map(b => ({ ...b, id: `base-${b.modelo}-${b.color}`, imagen: `${D}base-${b.modelo}-${b.color}.webp`, impreso: `${D}cuello-${b.cuello}.webp`, acabado: 'mate' })),
-  // Cómo se llamaban antes de agruparlas en modelos, para lo que haya quedado guardado en el navegador
-  basesViejas: { 'base-1': 'base-1-degrade', 'base-2': 'base-1-rosa', 'base-3': 'base-2-rosa', 'base-4': 'base-3-crema' },
 
   // Medidas de la sección "Location" de Figma: caja(x, y, ancho, alto) tal como figura en el frame de 2048.
   // `lugares` = dónde va cada opción según la versión. Si una opción no está, en ese lugar no se ofrece.
@@ -88,9 +86,9 @@ export const CATALOGO = {
   bordado: { margen: 1024 / 928 }, // el bordado trae aire alrededor para su sombra,
 
   mangas: [ // una caja por manga; `ancho` y `alto` = lo que ocupa el dibujo, para el cursor
-    ...[['patron', 'Cream', 150, 970, PATRON], ['patron-color', 'Color Illustration', 156, 1166, PATRON], ['patron-palmeras', 'Cream Illustration', 156, 1126, PATRON], ['patron', 'Black', 150, 970, PATRON]].map(m => ['Pattern', ...m]),
+    ...[['patron', 'Cream', 150, 970, PATRON], ['patron-color', 'Color Illustration', 156, 1166, PATRON], ['patron-palmeras', 'Cream Illustration', 156, 1126, PATRON], ['patron-palmeras', 'Black Illustration', 156, 1126, PATRON], ['patron', 'Black', 150, 970, PATRON]].map(m => ['Pattern', ...m]),
     ...[['logo', 'Cream', 432, 267, LOGO], ['color', 'Color Illustration', 432, 267, LOGO], ['palmeras', 'Cream Illustration', 348, 267, PALMERAS], ['logo', 'Black', 432, 267, LOGO]].map(m => ['VI - React Miami', ...m]),
-  ].map(([diseno, imagen, tipo, ancho, alto, cajas]) => ({ id: imagen + (tipo === 'Black' ? '-negro' : ''), diseno, tipo, imagenes: ['izq', 'der'].map(l => D + `manga-${imagen}${diseno === 'Pattern' ? '' : '-' + l}.webp`) /* scripts/mangas.py */, tinte: tipo === 'Black' ? '#000000' : undefined, ancho, alto, cajas })),
+  ].map(([diseno, imagen, tipo, ancho, alto, cajas]) => ({ id: imagen + (tipo.startsWith('Black') ? '-negro' : ''), diseno, tipo, imagenes: ['izq', 'der'].map(l => D + `manga-${imagen}${diseno === 'Pattern' ? '' : '-' + l}.webp`) /* scripts/mangas.py */, tinte: tipo.startsWith('Black') ? '#000000' : undefined, ancho, alto, cajas })),
 
   // Nombre y número, en el medio de la espalda. `pie`: línea de apoyo. `alto`: el del 1. Lo que pasa de `ancho` se achica. `sube`: para que la g y la p de las minúsculas no toquen el número. Medidas del frame "UV + Frente y Arriba". Los trazos están en src/dorsales.js.
   dorsales: [ // `numero`: lo que esa versión cambia de `dorsal.numero`
@@ -121,5 +119,5 @@ export const CATALOGO = {
       arrugas: { normal: T + 'arrugas-normal.avif', repeticion: 3, reposo: 0.03 } },
   },
 
-  inicial: { base: 'base-1-degrade', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true, dorsal: '1', nombre: 'React Miami', numero: '06' },
+  inicial: { base: 'base-1-rosa', version: 'frente', sponsor: 'databricks', sponsor2: 'neon', sponsor3: 'neon', pecho: 'horizontal', escudo: 'rosa', mangas: 'patron', miami: 'rosa', miamiLugar: 0, miamiVisible: true, dorsal: '1', nombre: 'React Miami', numero: '06' },
 }

@@ -5,7 +5,7 @@ import { letrero, limpiar } from './dorsal.js'
 import { nodo, FLECHA } from './barra.js'
 
 // Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
-const CLAVE = 'camiseta-propuesta-2'
+const CLAVE = 'camiseta-propuesta-3'
 const de = (lista, id) => lista.find(o => o.id === id)
 const SPONSORS = [...C.sponsors, ...C.principales], marca = id => de(SPONSORS, id).marca
 const TRES = ['sponsor', 'sponsor2', 'sponsor3']
@@ -18,17 +18,25 @@ function normalizar(e) {
   if (v.miami.length && !v.miami[e.miamiLugar]) e.miamiLugar = 0
   return e
 }
+// Cada base tiene su combinación: con la que arranca, y después lo que se le cambie. El nombre y el número son de todas.
+const { nombre: _n, numero: _m, ...PROPIO } = C.inicial
+const deArranque = m => ({ ...PROPIO, base: C.bases.find(b => b.modelo === m).id, ...de(C.modelos, m).propio })
+const nuevo = () => ({ ...C.inicial, ...deArranque(de(C.bases, C.inicial.base).modelo), base: C.inicial.base, otras: {} })
 function leer() {
+  let g; try { g = JSON.parse(localStorage.getItem(CLAVE)) } catch {}
+  const e = g && revisar({ ...nuevo(), ...g }); if (!e) return nuevo()
+  e.otras = Object.fromEntries(Object.entries(e.otras ?? {}).filter(([m, o]) => de(C.modelos, m) && o && revisar(o) && de(C.bases, o.base).modelo === m))
+  return e
+}
+function revisar(g) {
   try { // lo guardado puede ser de un catálogo viejo
-    const g = { ...C.inicial, ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }
-    g.base = C.basesViejas[g.base] ?? g.base
     const vale = C.versiones[g.version] && [['base', C.bases], ['sponsor', SPONSORS], ['sponsor2', C.sponsors], ['sponsor3', C.sponsors], ['pecho', C.pechos], ['escudo', C.escudos], ['mangas', C.mangas], ['miami', C.miami], ['dorsal', C.dorsales]].every(([k, l]) => de(l, g[k]))
-    g.nombre = limpiar.nombre(g.nombre); g.numero = limpiar.numero(g.numero)
+    if ('nombre' in g) { g.nombre = limpiar.nombre(g.nombre); g.numero = limpiar.numero(g.numero) }
     // Databricks y Neon, siempre los dos
     const [x, y, z] = TRES.map(l => vale && marca(g[l]))
     if (vale && (g.version === 'react' ? x === 'react' && y !== z : x !== 'react' && x !== y)) return normalizar(g)
   } catch {}
-  return { ...C.inicial }
+  return null
 }
 
 // Lo impreso en este momento: clave de la zona, imagen y caja en la plantilla
@@ -59,7 +67,7 @@ export const bordado = e => {
   return { url: de(C.escudos, e.escudo).bordado, caja: marco(impresos(e).find(x => x.clave === 'escudo').caja) }
 }
 export const imagenes = () => [SPONSORS, C.miami, C.escudos, C.mangas, C.bases].flat().flatMap(o => [o.imagen, o.impreso, ...(o.imagenes ?? [])]).filter(Boolean)
-export const inicial = () => ({ ...C.inicial })
+export const inicial = nuevo
 
 // ---------- Qué se puede cambiar ----------
 const otra = m => m === 'databricks' ? 'neon' : 'databricks'
@@ -114,7 +122,7 @@ function filas(e, k) {
   if (k === 'mangas') {
     const m = de(C.mangas, e.mangas)
     return [
-      ['Design', [...new Set(C.mangas.map(o => o.diseno))].map(d => [d, d]), m.diseno, d => { e.mangas = C.mangas.find(o => o.diseno === d && o.tipo === m.tipo).id }],
+      ['Design', [...new Set(C.mangas.map(o => o.diseno))].map(d => [d, d]), m.diseno, d => { const l = C.mangas.filter(o => o.diseno === d); e.mangas = (l.find(o => o.tipo === m.tipo) ?? l.find(o => !!o.tinte === !!m.tinte)).id }],
       ['Type', C.mangas.filter(o => o.diseno === m.diseno).map(o => [o.id, o.tipo]), m.id, id => { e.mangas = id }],
     ]
   }
@@ -123,10 +131,13 @@ function filas(e, k) {
   ]
   return []
 }
-// Cambiar de base conserva lo elegido; lo que nadie tocó pasa a lo propio de la nueva
+// Al pasar a otra base se guarda cómo quedó esta y vuelve la otra como estaba; entre colores de una misma base no cambia nada más
 function vestirBase(e, id) {
-  const antes = { ...C.inicial, ...de(C.bases, e.base).propio }, ahora = { ...C.inicial, ...de(C.bases, id).propio }
-  for (const c of ['dorsal', 'escudo', 'mangas']) if (e[c] === antes[c]) e[c] = ahora[c]
+  const antes = de(C.bases, e.base).modelo, m = de(C.bases, id).modelo
+  if (m !== antes) {
+    e.otras[antes] = Object.fromEntries(Object.keys(PROPIO).map(k => [k, e[k]]))
+    Object.assign(e, deArranque(m), e.otras[m]); delete e.otras[m]
+  }
   e.base = id
 }
 const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)' })[k]
