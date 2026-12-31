@@ -4,7 +4,7 @@ import { letrero, limpiar } from './dorsal.js'
 
 // Una dirección con los sponsors fijos: se elige la base, que trae lo suyo puesto, y se escriben el nombre y el número. Una base con `atras` deja elegir qué sponsor va arriba y cuál abajo en la espalda.
 export function crearFijo({ id, catalogo: C }, alCambiar) {
-  const clave = 'camiseta-direccion-' + id, estado = { ...C.inicial }, actual = () => C.bases.find(b => b.id === estado.base)
+  const clave = 'camiseta-direccion-2-' + id, estado = { ...C.inicial }, actual = () => C.bases.find(b => b.id === estado.base)
   try {
     const t = localStorage.getItem(clave), g = t?.startsWith('{') ? JSON.parse(t) : { base: t } // antes se guardaba la base sola
     if (C.bases.some(b => b.id === g.base)) estado.base = g.base

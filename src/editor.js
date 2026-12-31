@@ -5,7 +5,7 @@ import { letrero, limpiar, numeroPecho, cajaPecho } from './dorsal.js'
 import { nodo, FLECHA } from './barra.js'
 
 // Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
-const CLAVE = 'camiseta-propuesta-3'
+const CLAVE = 'camiseta-propuesta-4'
 const de = (lista, id) => lista.find(o => o.id === id)
 const SPONSORS = [...C.sponsors, ...C.principales], marca = id => de(SPONSORS, id).marca
 const TRES = ['sponsor', 'sponsor2', 'sponsor3']
@@ -20,8 +20,8 @@ function normalizar(e) {
 }
 // Cada base tiene su combinación: con la que arranca, y después lo que se le cambie. El nombre y el número son de todas.
 const { nombre: _n, numero: _m, ...PROPIO } = C.inicial
-const deArranque = m => ({ ...PROPIO, base: C.bases.find(b => b.modelo === m).id, ...de(C.modelos, m).propio })
-const nuevo = () => ({ ...C.inicial, ...deArranque(de(C.bases, C.inicial.base).modelo), base: C.inicial.base, otras: {} })
+const deArranque = id => { const b = de(C.bases, id); return { ...PROPIO, ...de(C.modelos, b.modelo).propio, ...b.propio, base: id } }
+const nuevo = () => ({ ...C.inicial, ...deArranque(C.inicial.base), otras: {} })
 function leer() {
   let g; try { g = JSON.parse(localStorage.getItem(CLAVE)) } catch {}
   const e = g && revisar({ ...nuevo(), ...g }); if (!e) return nuevo()
@@ -102,7 +102,7 @@ function filas(e, k) {
         if (n === 1) e.version = 'arriba'
         else { if (e.version === 'react') { e.sponsor = e.sponsor2; e.sponsor2 = e.sponsor3 } e.version = 'frente' }
       }],
-      ['Sponsor', dos ? [...['databricks', 'neon'].map(m => [m, `${C.marcas[m]} + ${C.marcas[otra(m)]}`]), ...marcas(['react'])] : marcas(['databricks', 'neon', 'react']), marca(e.sponsor), m => principal(e, m)],
+      ['Sponsor', dos ? ['databricks', 'neon'].map(m => [m, `${C.marcas[m]} + ${C.marcas[otra(m)]}`]) : marcas(['databricks', 'neon', 'react']), marca(e.sponsor), m => principal(e, m)],
       tipos('sponsor'),
     ]
   }
@@ -131,13 +131,15 @@ function filas(e, k) {
   ]
   return []
 }
-// Al pasar a otra base se guarda cómo quedó esta y vuelve la otra como estaba; entre colores de una misma base no cambia nada más
+// Al pasar a otra base se guarda cómo quedó esta y vuelve la otra como estaba; entre colores de una misma base solo cambia lo que ese color trae distinto, si no se tocó
 function vestirBase(e, id) {
   const antes = de(C.bases, e.base).modelo, m = de(C.bases, id).modelo
   if (m !== antes) {
     e.otras[antes] = Object.fromEntries(Object.keys(PROPIO).map(k => [k, e[k]]))
-    Object.assign(e, deArranque(m), e.otras[m]); delete e.otras[m]
+    Object.assign(e, deArranque(id), e.otras[m]); delete e.otras[m]
   }
+  const a = deArranque(e.base), b = deArranque(id)
+  for (const k in PROPIO) if (k !== 'base' && a[k] !== b[k] && e[k] === a[k]) e[k] = b[k]
   e.base = id
 }
 const titulo = (e, k) => ({ sponsor: 'Main Sponsor (front)', sponsor2: e.version === 'react' ? 'Top Sponsor (back)' : 'Second Sponsor (back)', sponsor3: 'Bottom Sponsor (back)', pecho: 'Brand + Crest', mangas: 'Sleeves', miami: 'React Miami (back)', dorsal: 'Name + Number (back)' })[k]

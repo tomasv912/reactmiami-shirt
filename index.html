@@ -58,10 +58,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .valor-opcion input:focus{outline:0;border-color:#fff}
 .titulo{font-weight:500}
 .opciones .fila:first-child{height:24px}
-:is(.opciones,.modelo) button{position:relative;flex:none;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.25);color:#fff;cursor:pointer;touch-action:manipulation;transition:background .15s,color .15s}
+:is(.opciones,.modelo) button{position:relative;flex:none;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer;touch-action:manipulation;transition:background .15s,color .15s,opacity .15s}
 :is(.opciones,.modelo) button::before{content:'';position:absolute;inset:-9px}
-.opciones .cruz{background:none}
-:is(.opciones,.modelo) button:not(.cruz):enabled:hover{background:#fff;color:#000}
+.opciones button:enabled:hover{opacity:.5}
+.modelo button:enabled:hover{background:#fff;color:#000}
 .opciones button:disabled{opacity:.3;cursor:default}
 :is(.opciones,.modelo) button:focus-visible{outline:1px solid #fff;outline-offset:3px}
 :is(.opciones,.modelo) svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor}
