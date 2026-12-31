@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { CATALOGO as C } from './disenos.js'
 import { LADO } from './layers.js'
-import { letrero, limpiar } from './dorsal.js'
+import { letrero, limpiar, numeroPecho, cajaPecho } from './dorsal.js'
 import { nodo, FLECHA } from './barra.js'
 
 // Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
@@ -58,7 +58,7 @@ export const armarCapas = (capas, e) => {
     capas.imagen(b.imagen, entera, { acabado: 'sublimado' }),
     b.impreso && capas.imagen(b.impreso, entera, { acabado: b.acabado ?? 'mate' }),
     ...impresos(e).map(i => (!i.oculto || e.insinuar) && capas.imagen(i.imagen, i.caja, { acabado: 'mate', tinte: i.tinte, enNegro: i.enNegro, opacidad: i.oculto ? 0.35 : 1 })),
-    letrero(e, b),
+    letrero(e, b), de(C.pechos, e.pecho).numero && e.numero && numeroPecho(e, b, de(C.pechos, e.pecho).numero),
   ])
 }
 export const marco = ({ x, y, ancho, alto }) => { const k = C.bordado.margen / 2 / LADO, u = x / LADO, v = y / LADO; return [u - ancho * k, v - alto * k, u + ancho * k, v + alto * k] }
@@ -147,7 +147,7 @@ const LUGAR_DORSAL = { clave: 'dorsal', parte: 0, caja: unir(Object.values(RENGL
 // Dónde va cada círculo. Lo que se elige junto lleva uno solo.
 function lugares(e) {
   const i = impresos(e), caja = k => i.filter(x => x.clave === k).map(x => x.zona ?? x.caja), dos = e.version === 'frente'
-  const pecho = [...caja('pecho'), ...caja('escudo')]
+  const { numero } = de(C.pechos, e.pecho), pecho = [...caja('pecho'), ...caja('escudo'), ...(numero && e.numero ? [cajaPecho(e, numero)] : [])]
   return Object.entries({
     mangas: caja('mangas'), pecho: e.pecho === 'vertical' ? [unir(pecho)] : pecho,
     sponsor: dos ? [unir([...caja('sponsor'), ...caja('sponsor2')])] : caja('sponsor'),

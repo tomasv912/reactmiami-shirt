@@ -19,7 +19,7 @@ const ATRAS_ABAJO = { databricks: caja(1197.9, 991, 360, 57), 'databricks-texto'
 
 export const CATALOGO = {
   // `imagen`: el diseño completo. `impreso` (opcional): qué partes van en vinilo, sin trama de tela.
-  // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base.
+  // Las dos se generan con scripts/preparar.py. `dorsal`: sus colores en esa base; `simbolos`, si cambia con alguna versión de dorsal.
   // `propio`: la combinación con la que arranca cada base; lo que no dice sale de `inicial`. Lo que se cambia queda en esa base, para todos sus colores.
   // `vivos`: qué tubitos lleva el modelo. Los de la camiseta original o los de `vivos` en src/direcciones.js, por nombre de archivo.
   modelos: [
@@ -30,7 +30,7 @@ export const CATALOGO = {
   // Los colores de cada modelo, en el orden de la barra; el primero es el de arranque. `muestra`: el cuadradito. `cuello`: el símbolo de la nuca, en vinilo.
   // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `tubitos` (opcional): su color; si no, el del diseño en ese lugar.
   bases: [
-    { modelo: '1', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#fa9a01', simbolo: '#f765b8' } },
+    { modelo: '1', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#fa9a01', simbolo: '#f765b8', simbolos: { 2: '#53e5d0' } } },
     { modelo: '1', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#fe7ab7,#ffd663)', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' } },
     { modelo: '1', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
     { modelo: '2', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'naranja', dorsal: { borde: '#ffd563', simbolo: '#fa9a01' } },
@@ -81,6 +81,7 @@ export const CATALOGO = {
   pechos: [
     { id: 'horizontal', nombre: 'Horizontal', marca: caja(267.3, 440.4, 96, 50.4), escudo: caja(617.7, 423.5, 84.2, 84.2, 3.3) },
     { id: 'vertical', nombre: 'Vertical', marca: caja(434.8, 402, 101, 53), escudo: caja(446.8, 498, 77, 77, 3) },
+    { id: 'numero', nombre: 'With Number', marca: caja(267.3, 440.4, 96, 50.4), escudo: caja(442.3, 423.5, 84.2, 84.2, 3.3), numero: { derecha: 701.9, pie: 507.6, alto: 84 } }, // el mismo número de la espalda, alineado a la derecha
   ],
   escudos: Object.entries({ rosa: 'Pink', verde: 'Green', 'negro-rosa': 'Black + Pink', 'rosa-verde': 'Pink + Green', negro: 'Black on White', blanco: 'White on Black' }).map(([id, nombre]) => ({ id, nombre, imagen: D + `escudo-${id}.webp`, bordado: D + `escudo-${id}` })), // `bordado`: scripts/bordado.py
   bordado: { margen: 1024 / 928 }, // el bordado trae aire alrededor para su sombra,
@@ -90,10 +91,10 @@ export const CATALOGO = {
     ...[['logo', 'Cream', 432, 267, LOGO], ['color', 'Color Illustration', 432, 267, LOGO], ['palmeras', 'Cream Illustration', 348, 267, PALMERAS], ['logo', 'Black', 432, 267, LOGO]].map(m => ['VI - React Miami', ...m]),
   ].map(([diseno, imagen, tipo, ancho, alto, cajas]) => ({ id: imagen + (tipo.startsWith('Black') ? '-negro' : ''), diseno, tipo, imagenes: ['izq', 'der'].map(l => D + `manga-${imagen}${diseno === 'Pattern' ? '' : '-' + l}.webp`) /* scripts/mangas.py */, tinte: tipo.startsWith('Black') ? '#000000' : undefined, ancho, alto, cajas })),
 
-  // Nombre y número, en el medio de la espalda. `pie`: línea de apoyo. `alto`: el del 1. Lo que pasa de `ancho` se achica. `sube`: para que la g y la p de las minúsculas no toquen el número. Medidas del frame "UV + Frente y Arriba". Los trazos están en src/dorsales.js.
+  // Nombre y número, en el medio de la espalda. `pie`: línea de apoyo. `alto`: el del 1. Lo que pasa de `ancho` se achica. `liso`: sin borde. Medidas del frame "UV + Frente y Arriba". Los trazos están en src/dorsales.js.
   dorsales: [ // `numero`: lo que esa versión cambia de `dorsal.numero`
     { id: '1', nombre: 'Version 1', estilo: 0 },
-    { id: '2', nombre: 'Version 2', estilo: 1, sube: 14 },
+    { id: '2', nombre: 'Version 2', estilo: 1, liso: true },
     { id: '3', nombre: 'Version 3', estilo: 2, separacion: 4, numero: { pie: 792.3, alto: 332.1 } },
   ],
   dorsal: { x: 1378, tinta: '#fff5dc', nombre: { pie: 420.3, borde: 2, ancho: 520, largo: 20 }, numero: { pie: 803.4, alto: 354.4, borde: 4, ancho: 540, largo: 2 } },
