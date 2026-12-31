@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { CATALOGO as C } from './disenos.js'
 import { LADO } from './layers.js'
 import { letrero, limpiar, numeroPecho, cajaPecho } from './dorsal.js'
-import { nodo, FLECHA } from './barra.js'
+import { nodo, FLECHA, CRUZ } from './barra.js'
 
 // Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
 const CLAVE = 'camiseta-propuesta-4'
@@ -158,7 +158,6 @@ function lugares(e) {
 }
 
 // ---------- Círculos y panel ----------
-const CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4m0-6.4L2.8 9.2"/></svg>'
 const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda', dorsal: 'espalda' }
 
 // `fijo` (opcional): el estado de una dirección con los sponsors fijos. Ahí se escriben el nombre y el número, y se elige lo que la base deje elegir (`lugares`).
@@ -240,7 +239,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, re
     const x = w < 600 ? (w - a) / 2 : r.x < medio - 30 && izq >= 12 || der + a > w - 12 && izq >= 12 ? izq : der
     panel.style.left = Math.round(THREE.MathUtils.clamp(x, 12, Math.max(12, w - a - 12))) + 'px'
     panel.style.top = Math.round(THREE.MathUtils.clamp(w < 600 ? h : r.y - l / 2, // en el celular va abajo, sobre la barra: al costado taparía la camiseta
-      52, Math.max(52, h - l - 88))) + 'px'
+      68, Math.max(68, h - l - 80))) + 'px'
   }
   // React Miami oculto se insinúa mientras se lo está mirando
   const insinuar = () => { const v = !estado.miamiVisible && (abierto ?? encima)?.clave === 'miami'; if (v !== !!estado.insinuar) { estado.insinuar = v; alCambiar() } }

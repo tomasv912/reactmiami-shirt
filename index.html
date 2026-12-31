@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
-<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; cada sponsor, la marca con el escudo, las mangas, React Miami y el nombre con el número llevan un círculo apoyado en la tela, que con el cursor encima muestra un panel para elegir sus variantes. Arriba se elige entre dos direcciones de diseño, cada una con su modelo; al cambiar, la camiseta gira y entra la otra. Una barra fija abajo cambia entre las bases y los colores de cada dirección. Con doble clic en el nombre o el número de la espalda se escribe otro. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; cada sponsor, la marca con el escudo, las mangas, React Miami y el nombre con el número llevan un círculo apoyado en la tela, que con el cursor encima muestra un panel para elegir sus variantes. Arriba se elige entre dos direcciones de diseño, cada una con su modelo, y un botón de información explica cómo se usa; al cambiar, la camiseta gira y entra la otra. Una barra fija abajo cambia entre las bases y los colores de cada dirección. Con doble clic en el nombre o el número de la espalda se escribe otro. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&display=swap">
@@ -14,12 +14,12 @@ html,body{height:100%;overscroll-behavior:none}
 body{margin:0;overflow:hidden;background:#000;color:#fff;font:400 12px/16px Geist,system-ui,sans-serif;touch-action:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 #escena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 #escena:focus-visible:not(.raton){outline:1px solid #fff;outline-offset:-1px}
-#ajustes{position:fixed;right:8px;top:4px;width:272px;max-height:calc(100% - 8px);display:flex;flex-direction:column}
-#ajustes[open]{background:#000}
+#ajustes{position:fixed;z-index:1;right:8px;top:12px;width:272px;max-height:calc(100% - 20px);display:flex;flex-direction:column;pointer-events:none} /* cerrado, su caja no tapa lo que tiene al lado */
+#ajustes[open]{background:#000;pointer-events:auto}
 #ajustes::details-content{overflow:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#fff #000}
 summary{display:flex;align-items:center;height:36px;padding:0 12px;cursor:pointer;list-style:none;user-select:none}
 summary::-webkit-details-marker{display:none}
-#ajustes>summary{justify-content:flex-end;height:44px;margin-left:auto;width:max-content}
+#ajustes>summary{flex:none;justify-content:flex-end;height:48px;padding:0 16px;margin-left:auto;width:max-content;border-radius:48px;font-weight:300;pointer-events:auto}
 .panel{padding:0 0 8px}
 .panel summary::after{content:'+';margin-left:auto}
 .panel details[open]>summary::after{content:'−'}
@@ -66,19 +66,34 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 :is(.opciones,.modelo) button:focus-visible{outline:1px solid #fff;outline-offset:3px}
 :is(.opciones,.modelo) svg{display:block;width:12px;height:12px;fill:none;stroke:currentColor}
 .despues svg{transform:scaleX(-1)}
-.barra{position:absolute;left:50%;bottom:24px;width:251px;margin-left:-125.5px;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:300;pointer-events:auto;user-select:none}
+.barra{position:absolute;left:50%;bottom:12px;width:268px;margin-left:-134px;padding:12px 24px;border-radius:200px;display:flex;flex-direction:column;align-items:center;gap:8px;font-weight:300;pointer-events:auto;user-select:none}
 .barra[hidden],.direcciones[hidden]{display:none}
-.direcciones{position:absolute;left:50%;top:4px;transform:translateX(-50%);display:flex;font-weight:300;pointer-events:auto;user-select:none}
-.direcciones button{height:44px;padding:0 12px;border:0;background:none;color:#fff;font:inherit;white-space:nowrap;opacity:.5;cursor:pointer;touch-action:manipulation;transition:opacity .25s}
+.cabecera{position:absolute;z-index:1;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;font-weight:300;pointer-events:auto;user-select:none}
+/* Negro sobre negro: el fondo solo aparece cuando la camiseta queda atrás */
+:is(.direcciones,.info,.barra,#ajustes:not([open])>summary){background:rgb(0 0 0/.05);-webkit-backdrop-filter:blur(16px) brightness(.4);backdrop-filter:blur(16px) brightness(.4)}
+.direcciones{position:relative;display:flex;gap:8px;padding:4px;border-radius:48px}
+.direcciones::before{content:'';position:absolute;top:4px;bottom:4px;left:4px;right:calc(50% + 4px);border-radius:170px;background:#000;transition:left .3s cubic-bezier(.3,.7,.2,1),right .5s cubic-bezier(.3,.7,.2,1)}
+.direcciones[data-lado='1']::before{left:calc(50% + 4px);right:4px;transition:right .3s cubic-bezier(.3,.7,.2,1),left .5s cubic-bezier(.3,.7,.2,1)}
+.direcciones[data-viaja='0']::before{animation:viaja0 .6s ease-out}
+.direcciones[data-viaja='1']::before{animation:viaja1 .6s ease-out}
+@keyframes viaja0{25%{background:#333}}
+@keyframes viaja1{25%{background:#333}}
+.direcciones button{position:relative;width:92px;height:40px;padding:0;border:0;border-radius:170px;background:none;color:#fff;font:inherit;white-space:nowrap;opacity:.5;cursor:pointer;touch-action:manipulation;transition:opacity .35s}
 .direcciones button:is(:hover,[aria-pressed=true]){opacity:1}
 .direcciones button[aria-busy=true]{animation:late .9s ease-in-out infinite alternate}
+.info{flex:none;display:grid;place-items:center;width:48px;height:48px;padding:0;border:0;border-radius:50%;color:#fff;cursor:pointer;touch-action:manipulation}
+.info svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;transition:opacity .15s}
+.info:is(:hover,[aria-expanded=true]) svg{opacity:.5}
+.ayuda{left:50%;top:56px;margin-left:-134px;max-height:calc(100dvh - 80px);overflow:auto;touch-action:pan-y;scrollbar-width:none}
+.ayuda .fila{align-items:flex-start;flex:none}
+.ayuda .fila:first-child{align-items:center}
+.dice{width:146px;opacity:.75}
+#editor:has(.ayuda:not([hidden])) .circulo{pointer-events:none!important}
 @keyframes late{from{opacity:.35}}
-.barra::before{content:'';position:absolute;inset:-10px -12px}
 .modelo{position:relative;display:flex;align-items:center;justify-content:space-between;width:100%}
 .modelo:has(button[hidden]){justify-content:center}
 .modelo button[hidden]{display:none}
 .modelo button{background:rgb(255 255 255/.05)}
-.modelo button,.colores button{-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .cual{position:relative;white-space:pre;font-variant-numeric:tabular-nums}
 .cual i{display:inline-block;font-style:normal}
 .cual .sale{position:absolute;left:0;top:0}
@@ -92,10 +107,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .colores button[aria-pressed=true]{box-shadow:inset 0 0 0 .5px #fff}
 .colores button:focus-visible{opacity:1;outline:1px solid #fff;outline-offset:2px}
 /* Celulares: lugar para los dedos, y sin desenfocar lo que está atrás, que obliga a repintar en cada cuadro */
-.movil .barra{bottom:calc(24px + env(safe-area-inset-bottom))}
-.movil .direcciones{top:calc(4px + env(safe-area-inset-top))}
-.movil #ajustes{top:calc(4px + env(safe-area-inset-top))}
-.movil :is(.circulo,.modelo button,.colores button){-webkit-backdrop-filter:none;backdrop-filter:none}
+.movil .barra{bottom:calc(12px + env(safe-area-inset-bottom))}
+.movil .cabecera{top:calc(12px + env(safe-area-inset-top))}
+.movil #ajustes{top:calc(12px + env(safe-area-inset-top))}
+.movil .circulo{-webkit-backdrop-filter:none;backdrop-filter:none}
 .movil .opciones{gap:18px;background:#141414;-webkit-backdrop-filter:none;backdrop-filter:none}
 .movil .circulo{will-change:transform} /* cada uno en su capa: se mueven con la brisa sin repintar el resto */
 .movil .circulo::before{inset:-15px}
@@ -104,7 +119,10 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .movil .colores button::before{inset:-12px -10.5px -16px}
 .movil .valor-opcion input{flex:none;width:200px;height:22px;margin:-3px -25px;font-size:16px;transform:scale(.75)} /* con menos de 16 px, el iPhone acerca la página al escribir */
 .movil #ajustes :is(input,select){font-size:16px}
-@media(prefers-reduced-motion:reduce){.circulo,.barra button,.opciones button,input[role=switch],input[role=switch]::after{transition:none}.opciones,.fila,.direcciones button{animation:none}}
+/* Angosta: a la izquierda, para no tapar Ajustes */
+@media(max-width:480px){.cabecera{left:12px;transform:none;gap:8px}.ayuda{left:0;margin:0}}
+@media(max-width:350px){.direcciones{gap:0}.direcciones button{width:80px}}
+@media(prefers-reduced-motion:reduce){.direcciones::before{transition:none!important;animation:none!important}.circulo,.barra button,.opciones button,input[role=switch],input[role=switch]::after{transition:none}.opciones,.fila,.direcciones button{animation:none}}
 #estado{position:fixed;inset:0;margin:auto;width:max-content;max-width:90vw;height:20px;pointer-events:none}
 #estado[hidden]{display:none}
 </style>

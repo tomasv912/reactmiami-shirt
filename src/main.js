@@ -117,7 +117,7 @@ function resize() {
   renderer.setPixelRatio(d); renderer.setSize(w, h, false)
   camera.aspect = w / h; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(12 / V.camara.lente)) // sensor de 24 mm de alto
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  const distancia = Math.max(half.y * Math.max(1.3, h / Math.max(h - 136, 120)) / t, /* en pantallas bajas deja libre la barra */ half.x * 1.22 / (t * camera.aspect)) + half.z
+  const distancia = Math.max(half.y * Math.max(1.3, h / Math.max(h - 152, 120)) / t, /* en pantallas bajas deja libre la barra */ half.x * 1.22 / (t * camera.aspect)) + half.z
   camera.position.set(vista.x, vista.y, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
   camera.updateProjectionMatrix(); for (const d of DIRECCIONES) d.editor?.medir(w, h); refrescar()
 }
@@ -253,7 +253,7 @@ for (const d of DIRECCIONES) {
   Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), imagenes, elegirBase: id => d.editor.elegirBase(id) })
 }
 editor = activa.editor; for (const d of DIRECCIONES) d.editor?.mostrar(d === activa)
-const barra = CONFIG.editor ? crearBarra($('editor'), { direcciones: sola ? [sola] : DIRECCIONES, alElegir: (d, id) => { sacude = !quieto; d.elegirBase(id) }, alCambiar: d => cambiarA(d) }) : null
+const barra = CONFIG.editor ? crearBarra($('editor'), { direcciones: sola ? [sola] : DIRECCIONES, alElegir: (d, id) => { sacude = !quieto; d.elegirBase(id) }, alCambiar: d => cambiarA(d), alAyudar: () => DIRECCIONES.forEach(d => d.editor?.cerrar?.()) }) : null
 barra?.mostrar(activa); barra?.marcar(activa.id)
 
 // Trae el modelo de una dirección y le arma la tela y los materiales. Una sola vez.
