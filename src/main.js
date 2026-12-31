@@ -336,19 +336,11 @@ try {
     pasada += dt; const k = (pasada - B.cada) / B.dura
     if (k > 1) pasada = 0; else if (k > 0) { z.x = THREE.MathUtils.lerp(-1.6, 1.6, k); z.y = B.fuerza; refrescar() }
   }
-  // Los fondos desenfocados de la barra y la cabecera cuestan: van solo cuando la camiseta puede quedar atrás
-  let tapado = null
-  const tapar = () => {
-    const h = canvas.clientHeight, k = h / 2 * camera.zoom / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.position.z - half.z * 0.5))
-    const si = mode === 'tela' || girando || h / 2 - (half.y - vista.y) * k < 64 || h / 2 - (half.y + vista.y) * k < (canvas.clientWidth < ANGOSTA ? 96 : 72)
-    if (si !== tapado) document.documentElement.classList.toggle('tapado', tapado = si)
-  }
   const cuadro = (dt, pasos) => {
     if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
     if (vista.distanceToSquared(destino) > 1e-9) { vista.lerp(destino, 1 - Math.exp(-dt * 18)); camera.position.x = vista.x; camera.position.y = vista.y; camera.updateMatrixWorld(); refrescar() }
     if (tela.avanzar(dt, spin, pasos)) refrescar()
     avanzarGiro(dt); destello(dt); editor?.cuadro(dt)
-    tapar()
     if (!pintar) return false
     pintar--
     if (ambienteViejo) iluminar()
