@@ -6,10 +6,14 @@ export class Tela {
   static async crear(proxy, mallas, params, precision) {
     const t = new Tela(); t.params = params; t.vecinos = precision?.vecinos ?? 8; await t.conectar()
     const plana = (g, claves) => Object.fromEntries(claves.map(k => [k, [new Float32Array(g.attributes[k].array), g.attributes[k].itemSize]]))
-    const r = await t.pedir({ crear: { ...plana(proxy, ['position', '_loose', '_sleeve', '_rigid']), index: [new Uint32Array(proxy.index.array), 1] }, params: { ...params }, precision, mallas: mallas.map(g => plana(g, ['position', 'normal'])) })
+    const pedido = { crear: { ...plana(proxy, ['position', '_loose', '_sleeve', '_rigid']), index: [new Uint32Array(proxy.index.array), 1] }, params: { ...params }, precision, mallas: mallas.map(g => plana(g, ['position', 'normal'])) }, r = await t.pedir(pedido)
     t.tris = r.tris; t.pos = r.pos; t.side = r.lado; t.quieta = false; t.ms = 0; t.yaw = 0; t.lapso = 1 / 60; t.rapidez = 0; t.cuando = 0
     t.texture = new THREE.DataTexture(r.tex, r.lado * 2, r.lado, THREE.RGBAFormat, THREE.FloatType); t.texture.needsUpdate = true
     mallas.forEach((g, i) => { for (const k of r.enlaces[i].idx.keys()) { g.setAttribute('cIdx' + k, new THREE.BufferAttribute(r.enlaces[i].idx[k], 4)); g.setAttribute('cWgt' + k, new THREE.BufferAttribute(r.enlaces[i].wgt[k], 4)) } })
+    // En el celular la tela se calcula en cada cuadro, sin otro hilo: así ninguno espera una pose que viene en camino
+    if (precision?.suave) {
+      const { Motor } = await import('./motor.js'), m = new Motor(); m.recibir({ ...pedido, mallas: [] }); t.cerca = m; t.hilo?.terminate(); t.hilo = null
+    }
     t.ordenes = []; t.dt = 0; t.giro = { active: false, dx: 0, dy: 0 }
     return t
   }
@@ -17,7 +21,7 @@ export class Tela {
   // Si el navegador no deja abrir el hilo, la misma simulación corre acá
   async conectar() {
     try {
-      const w = new Worker(new URL('./hilo.js', import.meta.url), { type: 'module' })
+      const w = new Worker(new URL('./hilo.js', import.meta.url), { type: 'module' }); this.hilo = w
       this.pedir = (m, pasa = []) => new Promise((ok, mal) => { w.onmessage = e => ok(e.data); w.onerror = e => { e.preventDefault?.(); mal(new Error(e.message || 'hilo')) }; w.postMessage(m, pasa) })
       await Promise.race([this.pedir({ ordenes: [], ping: true }), new Promise((_, mal) => setTimeout(() => mal(new Error('sin respuesta')), 8000))])
       this.aparte = true
@@ -50,18 +54,23 @@ export class Tela {
     this.ocupada = true
     const viejo = this.viejo ?? {}, m = { dt: this.dt, pasos, params: { ...this.params }, ordenes: this.ordenes, giro: { ...spin }, ...viejo }
     this.ordenes = []; this.dt = 0; spin.dx = spin.dy = 0; this.viejo = null
-    this.turno = this.pedir(m, this.aparte ? [viejo.tex?.buffer, viejo.pos?.buffer].filter(Boolean) : []).then(r => {
-      this.ocupada = false
-      this.quieta = r.quieta && !this.ordenes.length
-      if (!r.movida) return
-      const ahora = performance.now(); this.lapso = Math.min(0.05, Math.max(0.008, (ahora - this.cuando) / 1000)); this.cuando = ahora
-      if (this.seguir) this.comparar(r.pos)
-      this.viejo = { tex: this.texture.image.data, pos: this.pos }
-      this.texture.image.data = r.tex; this.texture.needsUpdate = true; this.pos = r.pos; this.yaw = r.yaw; this.nueva = true
-      this.ms += (r.ms - this.ms) * 0.1
-    })
+    if (this.cerca) {
+      this.recibir(this.cerca.recibir(m)); this.turno = Promise.resolve()
+      if (this.ms > 8 && this.cerca.tela.subpasos > 3) { this.cerca.tela.subpasos--; this.ms = 0 } // a un teléfono más lento le alcanza con menos precisión
+    } else this.turno = this.pedir(m, this.aparte ? [viejo.tex?.buffer, viejo.pos?.buffer].filter(Boolean) : []).then(r => this.recibir(r))
     if (this.rapidez && performance.now() - this.cuando > 60) this.rapidez = 0 // dejaron de llegar poses: está quieta
+    if (this.cerca) { const ya = this.nueva; this.nueva = false; return nueva || ya }
     return nueva
+  }
+  recibir(r) {
+    this.ocupada = false
+    this.quieta = r.quieta && !this.ordenes.length
+    if (!r.movida) return
+    const ahora = performance.now(); this.lapso = Math.min(0.05, Math.max(0.008, (ahora - this.cuando) / 1000)); this.cuando = ahora
+    if (this.seguir) this.comparar(r.pos)
+    this.viejo = { tex: this.texture.image.data, pos: this.pos }
+    this.texture.image.data = r.tex; this.texture.needsUpdate = true; this.pos = r.pos; this.yaw = r.yaw; this.nueva = true
+    this.ms += (r.ms - this.ms) * 0.1
   }
 
   // Para el motion blur: guarda la pose anterior y cuánto se movió lo más rápido (unidades por segundo)

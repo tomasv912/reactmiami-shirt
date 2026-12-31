@@ -16,8 +16,8 @@ const MA = new Float64Array(9), w1 = new V(), a1 = new V(), b1 = new V(), q1 = n
 
 export class Cloth {
   // `subpasos` y `vecinos`: con menos cuesta menos (celulares)
-  constructor(geometry, params, { subpasos = 8, vecinos = 8 } = {}) {
-    this.params = params; this.subpasos = subpasos; this.vecinos = vecinos
+  constructor(geometry, params, { subpasos = 8, vecinos = 8, suave = false } = {}) {
+    this.params = params; this.subpasos = subpasos; this.vecinos = vecinos; this.suave = suave
     // glTF puede duplicar vértices: los volvemos a unir por posición
     const gp = geometry.attributes.position, gi = geometry.index.array, seen = new Map(), remap = [], src = []
     for (let i = 0; i < gp.count; i++) {
@@ -205,14 +205,14 @@ export class Cloth {
     return { idx, wgt }
   }
 
-  upload() {
+  upload(P = this.pos) {
     const D = this.texData
     for (let i = 0; i < this.n; i++) {
       const o = i * 8, p = i * 3, q = i * 4
       // posición guardada como traslación: x' = R·x + t
       const qx = this.quat[q], qy = this.quat[q + 1], qz = this.quat[q + 2], qw = this.quat[q + 3], x = this.rest[p], y = this.rest[p + 1], z = this.rest[p + 2]
       const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x)
-      D[o] = this.pos[p] - (x + qw * tx + qy * tz - qz * ty); D[o + 1] = this.pos[p + 1] - (y + qw * ty + qz * tx - qx * tz); D[o + 2] = this.pos[p + 2] - (z + qw * tz + qx * ty - qy * tx)
+      D[o] = P[p] - (x + qw * tx + qy * tz - qz * ty); D[o + 1] = P[p + 1] - (y + qw * ty + qz * tx - qx * tz); D[o + 2] = P[p + 2] - (z + qw * tz + qx * ty - qy * tx)
       D[o + 3] = this.fold[i]
       D[o + 4] = qx; D[o + 5] = qy; D[o + 6] = qz; D[o + 7] = qw
     }
@@ -252,13 +252,16 @@ export class Cloth {
     h.items = this.patch(hit, 0.2); h.motion.lerp(motion.clampLength(0, 2.5), 0.35); h.dir = dir.clone(); h.age = 0
   }
 
-  update(dt, spin) {
+  // `suave`: la simulación avanza de a 1/60, pero los cuadros no caen justo ahí. Se muestra la pose que corresponde a ese instante, entre las dos últimas.
+  update(dt, spin, exacto) {
     this.clock = Math.min(this.clock + dt, STEP * 3)
     let moved = false
     if (this.idle && !spin.active) { this.clock = 0; return false }
-    while (this.clock >= STEP) { this.clock -= STEP; this.step(spin); moved = true }
-    if (!moved) return false
-    this.computeNormals(this.pos); this.frames(this.pos, this.quat, true); this.measureFolds(); this.upload()
+    while (this.clock >= STEP) { this.clock -= STEP; if (this.suave) (this.previa ??= new Float32Array(this.pos.length)).set(this.pos); this.step(spin); moved = true }
+    if (!moved && !(this.suave && this.previa)) return false
+    let P = this.vista = this.pos
+    if (this.suave && !exacto) { const k = this.clock / STEP, A = this.previa, B = this.pos; P = this.vista = this.entre ??= new Float32Array(B.length); for (let i = 0; i < P.length; i++) P[i] = A[i] + (B[i] - A[i]) * k }
+    this.computeNormals(P); this.frames(P, this.quat, true); if (moved) this.measureFolds(); this.upload(P)
     return true
   }
 
@@ -299,7 +302,7 @@ export class Cloth {
   // Mirando hacia otro lado, de una: la pose y las velocidades giran enteras
   poner(yaw) {
     const r = this.root, d = yaw - r.yaw, c = Math.cos(d), s = Math.sin(d)
-    for (const A of [this.pos, this.old, this.vel, this.target, this.before]) for (let o = 0; o < A.length; o += 3) { const x = A[o], z = A[o + 2]; A[o] = x * c + z * s; A[o + 2] = z * c - x * s }
+    for (const A of [this.pos, this.old, this.vel, this.target, this.before, this.previa ?? []]) for (let o = 0; o < A.length; o += 3) { const x = A[o], z = A[o + 2]; A[o] = x * c + z * s; A[o + 2] = z * c - x * s }
     q1.setFromAxisAngle(a1.set(0, 1, 0), d); for (const p of this.pieces) p.rot.premultiply(q1) // el cuello y los puños recuerdan hacia dónde miran
     r.yaw = yaw; r.yawVel = 0; r.goal = null; this.still = 0
   }

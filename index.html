@@ -97,6 +97,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .movil #ajustes{top:calc(4px + env(safe-area-inset-top))}
 .movil :is(.circulo,.modelo button,.colores button){-webkit-backdrop-filter:none;backdrop-filter:none}
 .movil .opciones{gap:18px;background:#141414;-webkit-backdrop-filter:none;backdrop-filter:none}
+.movil .circulo{will-change:transform} /* cada uno en su capa: se mueven con la brisa sin repintar el resto */
 .movil .circulo::before{inset:-15px}
 .movil :is(.opciones,.modelo) button::before{inset:-14px}
 .movil .colores{gap:21px}

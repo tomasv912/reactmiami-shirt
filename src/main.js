@@ -109,7 +109,7 @@ const desplazar = (px, py) => { // lo que está bajo el cursor acompaña a la ma
 }
 
 // ---------- Tamaño y resolución ----------
-let calidad = LIVIANO?.arranque ?? 1 // baja sola si la placa no llega a 60 cuadros
+let calidad = 1 // baja sola si la placa no llega a 60 cuadros
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight
   if (!w || !h) return
@@ -265,7 +265,7 @@ const cargar = d => d.lista ??= (async () => {
     V.luz.hdri ??= datos.hdri ?? 1; for (const m of [V.material, ...Object.values(CONFIG.materiales)]) m.rugosidad ??= datos.materiales?.Remera_quads?.Roughness ?? 0.5
   }
   for (const { geometry } of piezas) geometry.translate(-c.x, -c.y, -c.z)
-  const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.geometry), V.tela, LIVIANO ? { subpasos: LIVIANO.subpasos, vecinos: LIVIANO.vecinos } : undefined), grupo = new THREE.Group(), vivos = []
+  const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.geometry), V.tela, LIVIANO ? { subpasos: LIVIANO.subpasos, vecinos: LIVIANO.vecinos, suave: true } : undefined), grupo = new THREE.Group(), vivos = []
   grupo.visible = false
   for (const { geometry, rol, material: nombre } of mallas) {
     const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), suya)
@@ -348,14 +348,12 @@ try {
     if (desenfoque.dibujar(tela, dt, tela.seguir)) refrescar() // el último cuadro siempre queda nítido
     return true
   }
-  // En el celular, si nadie toca nada y solo corre la brisa, alcanza con la mitad de los cuadros: menos calor y batería
-  let tocado = 0, previo = 0; const calmo = t => LIVIANO && t - tocado > 2500 && !mode && !cambiando && fino.uZona.value.y === 0
-  for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(e, () => { tocado = performance.now() }, { capture: true, passive: true })
+  let previo = 0, peorCuadro = 0, trabajo = 0 // para el medidor
   let peor = 0, enVano = 0 // si bajar la resolución no ayuda, el límite es otro (el modo ahorro va a 30): se deja como estaba
   renderer.setAnimationLoop(t => {
-    if (calmo(t) && t - previo < 1000 / LIVIANO.calma - 4) { seguidos = 0; return }
-    previo = t
-    const dt = Math.min(reloj.getDelta(), 0.1), dibujo = cuadro(dt)
+    const paso = previo ? (t - previo) / 1000 : 0; previo = t // la hora de la pantalla es pareja; la del reloj, no
+    const dt = Math.min(Math.max(LIVIANO ? paso : reloj.getDelta(), 0), 0.1), antes = performance.now(), dibujo = cuadro(dt)
+    peorCuadro = Math.max(peorCuadro, paso * 1000); trabajo = Math.max(trabajo, performance.now() - antes)
     // Resolución según lo que rinda la placa, medida solo en cuadros consecutivos
     if (dibujo && ++seguidos > 5) {
       media += (dt * 1000 - media) * 0.08; cuadros++
@@ -366,7 +364,7 @@ try {
       }
       else if (media < 17.5 && cuadros > 400 && calidad < limite * 0.86) { calidad = Math.min(1, calidad / 0.85); cuadros = 0; resize() }
     } else if (!dibujo) seguidos = 0
-    if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}`) }
+    if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · peor ${Math.round(peorCuadro)} ms · código ${trabajo.toFixed(1)} ms · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}${LIVIANO ? ' · celular' : ''}`); peorCuadro = trabajo = 0 }
   })
   // Recién con la primera en pantalla se baja lo demás, de lo más probable a lo menos: primero lo que falta de esta dirección, después la otra
   if (CONFIG.editor) setTimeout(async () => {

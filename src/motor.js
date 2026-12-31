@@ -28,10 +28,10 @@ export class Motor {
       if (orden === 'impulso') { c.root.goal = null; c.root.yawVel = THREE.MathUtils.clamp(c.root.yawVel + a, -9, 9) }
     }
     const g = this.giro; g.active = m.giro.active; g.dx += m.giro.dx; g.dy += m.giro.dy // se acumula: no todos los mensajes llegan a dar un paso
-    for (let k = 0; k < (m.pasos ?? 1); k++) movida = c.update(m.pasos ? 1 / 60 + 1e-6 : m.dt, g) || movida
+    for (let k = 0; k < (m.pasos ?? 1); k++) movida = c.update(m.pasos ? 1 / 60 + 1e-6 : m.dt, g, !!m.pasos) || movida
     if (!movida) return { quieta: c.idle && !g.active }
     const tex = m.tex ?? new Float32Array(c.texData.length), pos = m.pos ?? new Float32Array(c.pos.length)
-    tex.set(c.texData); pos.set(c.pos)
+    tex.set(c.texData); pos.set(c.vista)
     return { tex, pos, movida, quieta: c.idle, yaw: c.root.yaw, ms: performance.now() - t0 }
   }
 }

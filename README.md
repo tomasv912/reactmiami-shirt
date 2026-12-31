@@ -13,7 +13,7 @@ Cada dirección de diseño es un paquete aparte, listado en `src/direcciones.js`
 - **A:** `src/disenos.js` y `disenos/miami/`. Se personaliza sobre la camiseta.
 - **B:** `src/fichi.js` y `disenos/fichi/`. Una sola base con seis opciones ("Bases v2" de Figma), con los sponsors en un lugar fijo y sin parche. En la Base 6 van en la espalda, en celeste, y se elige cuál arriba y cuál abajo (`atras`); nunca se repiten. El nombre y el número se escriben sobre la espalda: son las formas y el lugar de la versión 3 de A, con sus colores y contornos en `dorsal`.
 
-En celulares y tablets se usa sola una versión liviana: plantilla de 2048 con las imágenes de `disenos/*/2k` (las genera `scripts/optimizar.py`), simulación con menos pasadas, resolución que se adapta y 30 cuadros por segundo cuando nadie la toca. Los valores están en `movil`, en `src/config.js`. Un dedo sobre la camiseta tira de la tela y sobre el fondo la rota; con dos se acerca y se mueve. `?movil=1` la prueba en la compu.
+En celulares y tablets se usa sola una versión liviana: plantilla de 2048 con las imágenes de `disenos/*/2k` (las genera `scripts/optimizar.py`), simulación con menos pasadas y calculada en cada cuadro (en la compu corre en otro hilo) y resolución que se adapta. Con Ajustes abierto, abajo se lee cómo está rindiendo. Los valores están en `movil`, en `src/config.js`. Un dedo sobre la camiseta tira de la tela y sobre el fondo la rota; con dos se acerca y se mueve. `?movil=1` la prueba en la compu.
 
 `?d=b` abre en esa dirección y `?solo=b` muestra esa sola, sin el selector.
 

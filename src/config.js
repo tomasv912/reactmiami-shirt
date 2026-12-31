@@ -3,9 +3,9 @@ const pide = new URLSearchParams(location.search).get('movil')
 export const MOVIL = pide ? pide !== '0' : matchMedia('(hover: none) and (pointer: coarse)').matches
 
 export const CONFIG = {
-  // textura: lado de la plantilla (las imágenes son las de disenos/*/2k). nitidez: píxeles por punto de pantalla, tope y con cuánto arranca.
-  // subpasos y vecinos: precisión de la simulación y de cómo la sigue la malla (en la compu, 8 y 8). calma: cuadros por segundo cuando solo se mueve la brisa
-  movil: { textura: 2048, nitidez: 2, arranque: 0.8, subpasos: 5, vecinos: 4, calma: 30 },
+  // textura: lado de la plantilla (las imágenes son las de disenos/*/2k). nitidez: píxeles por punto de pantalla; baja sola si hace falta.
+  // subpasos y vecinos: precisión de la simulación y de cómo la sigue la malla (en la compu, 8 y 8)
+  movil: { textura: 2048, nitidez: 2, subpasos: 5, vecinos: 4 },
 
   texturas: './disenos/miami/',    // se generan con scripts/texturas.py
   ajustes: true,                   // panel de valores; false = lo saca de la página
