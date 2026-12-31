@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Camiseta 3D</title>
-<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; cada sponsor, la marca con el escudo, las mangas, React Miami y el nombre con el número llevan un círculo apoyado en la tela, que con el cursor encima muestra un panel para elegir sus variantes. Arriba se elige entre dos direcciones de diseño, cada una con su modelo, y un botón de información explica cómo se usa; al cambiar, la camiseta gira y entra la otra. Una barra fija abajo cambia entre las bases y los colores de cada dirección. Con doble clic en el nombre o el número de la espalda se escribe otro. Un panel de ajustes arriba a la derecha regula tela, material, luz y cámara con valores exactos.">
+<meta name="claude:search" content="Camiseta de fútbol 3D interactiva con simulación de tela. Con el cursor sobre la camiseta se toca y se tira de la tela; arrastrando el fondo se rota el modelo y con el scroll se acerca o se aleja; con Shift y arrastrando se mueve la cámara. Fondo negro, camiseta de React Miami. Una luz recorre lo que se puede cambiar; cada sponsor, la marca con el escudo, las mangas, React Miami y el nombre con el número llevan un círculo apoyado en la tela, que con el cursor encima muestra un panel para elegir sus variantes. Arriba se elige entre dos direcciones de diseño, cada una con su modelo, y un botón de información explica cómo se usa; al cambiar, la camiseta gira y entra la otra. Una barra fija abajo cambia entre las bases y los colores de cada dirección. Con doble clic en el nombre o el número de la espalda se escribe otro.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&display=swap">
@@ -14,34 +14,11 @@ html,body{height:100%;overscroll-behavior:none}
 body{margin:0;overflow:hidden;background:#000;color:#fff;font:400 12px/16px Geist,system-ui,sans-serif;touch-action:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
 #escena{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
 #escena:focus-visible:not(.raton){outline:1px solid #fff;outline-offset:-1px}
-#ajustes{position:fixed;z-index:1;right:8px;top:12px;width:272px;max-height:calc(100% - 20px);display:flex;flex-direction:column;pointer-events:none} /* cerrado, su caja no tapa lo que tiene al lado */
-#ajustes[open]{background:#000;pointer-events:auto}
-#ajustes::details-content{overflow:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#fff #000}
-summary{display:flex;align-items:center;height:36px;padding:0 12px;cursor:pointer;list-style:none;user-select:none}
-summary::-webkit-details-marker{display:none}
-#ajustes>summary{flex:none;justify-content:flex-end;height:48px;padding:0 16px;margin-left:auto;width:max-content;border-radius:48px;font-weight:300;pointer-events:auto}
-.panel{padding:0 0 8px}
-.panel summary::after{content:'+';margin-left:auto}
-.panel details[open]>summary::after{content:'−'}
-.valor{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center;padding:4px 12px 6px}
-.num{display:flex;gap:4px;align-items:baseline}
-input,select,.pie button{accent-color:#fff;margin:0;font:inherit;color:#fff;background:#000;border:0;border-radius:0}
-input[type=number]{width:60px;text-align:right;appearance:textfield;-moz-appearance:textfield;font-variant-numeric:tabular-nums;border-bottom:1px solid #666}
-input[type=number]::-webkit-inner-spin-button{display:none}
-input[role=switch]{appearance:none;position:relative;width:30px;height:16px;border:1px solid #666;border-radius:8px;cursor:pointer;transition:background .15s}
-input[role=switch]::after{content:'';position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#fff;transition:transform .15s,background .15s}
-input[role=switch]:checked{background:#fff;border-color:#fff}
-input[role=switch]:checked::after{background:#000;transform:translateX(14px)}
-select{border-bottom:1px solid #666;height:28px}
-input[type=range]{grid-column:1/-1;appearance:none;display:block;width:100%;height:24px;background:linear-gradient(#fff,#fff) center/100% 1px no-repeat;cursor:pointer}
-input[type=range]::-webkit-slider-thumb{appearance:none;width:12px;height:12px;border-radius:50%;background:#fff}
-input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#fff}
-.pie{display:flex;justify-content:space-between;padding:4px 0 0}
-.pie button{height:36px;padding:0 12px;cursor:pointer}
-.medidor{margin:0;padding:4px 12px;min-height:28px;font-variant-numeric:tabular-nums}
-:is(summary,input,select,button):focus-visible{outline:1px solid #fff;outline-offset:-1px}
+input{margin:0;font:inherit;color:#fff;border:0;border-radius:0}
+:is(input,button):focus-visible{outline:1px solid #fff;outline-offset:-1px}
+#medidor{position:fixed;left:12px;right:12px;bottom:84px;margin:0;text-align:center;pointer-events:none;font-variant-numeric:tabular-nums}
 #editor{position:fixed;inset:0;overflow:hidden;pointer-events:none}
-.circulo{position:absolute;left:-6px;top:-6px;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.3);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:inset 0 0 0 1px #fff,0 0 5px rgb(0 0 0/.35);cursor:pointer;touch-action:manipulation;opacity:0;pointer-events:none;transition:background .15s}
+.circulo{position:absolute;left:-6px;top:-6px;width:12px;height:12px;padding:0;border:0;border-radius:50%;background:rgb(255 255 255/.35);box-shadow:inset 0 0 0 1px #fff,0 0 5px rgb(0 0 0/.35);cursor:pointer;touch-action:manipulation;opacity:0;pointer-events:none;transition:background .15s}
 .circulo::before{content:'';position:absolute;inset:-12px;border-radius:50%}
 .circulo:is(:hover,.abierto){background:#fff}
 .circulo:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -70,7 +47,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .barra[hidden],.direcciones[hidden]{display:none}
 .cabecera{position:absolute;z-index:1;left:50%;top:12px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;font-weight:300;pointer-events:auto;user-select:none}
 /* Negro sobre negro: el fondo solo aparece cuando la camiseta queda atrás */
-:is(.direcciones,.info,.barra,#ajustes:not([open])>summary){background:rgb(0 0 0/.05);-webkit-backdrop-filter:blur(16px) brightness(.4);backdrop-filter:blur(16px) brightness(.4)}
+:is(.direcciones,.info,.barra){background:rgb(0 0 0/.05)}
+.tapado :is(.direcciones,.info,.barra){-webkit-backdrop-filter:blur(16px) brightness(.4);backdrop-filter:blur(16px) brightness(.4)}
 .direcciones{position:relative;display:flex;gap:8px;padding:4px;border-radius:48px}
 .direcciones::before{content:'';position:absolute;top:4px;bottom:4px;left:4px;right:calc(50% + 4px);border-radius:170px;background:#000;transition:left .3s cubic-bezier(.3,.7,.2,1),right .5s cubic-bezier(.3,.7,.2,1)}
 .direcciones[data-lado='1']::before{left:calc(50% + 4px);right:4px;transition:right .3s cubic-bezier(.3,.7,.2,1),left .5s cubic-bezier(.3,.7,.2,1)}
@@ -109,8 +87,6 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 /* Celulares: lugar para los dedos, y sin desenfocar lo que está atrás, que obliga a repintar en cada cuadro */
 .movil .barra{bottom:calc(12px + env(safe-area-inset-bottom))}
 .movil .cabecera{top:calc(12px + env(safe-area-inset-top))}
-.movil #ajustes{top:calc(12px + env(safe-area-inset-top))}
-.movil .circulo{-webkit-backdrop-filter:none;backdrop-filter:none}
 .movil .opciones{gap:18px;background:#141414;-webkit-backdrop-filter:none;backdrop-filter:none}
 .movil .circulo{will-change:transform} /* cada uno en su capa: se mueven con la brisa sin repintar el resto */
 .movil .circulo::before{inset:-15px}
@@ -118,11 +94,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 .movil .colores{gap:21px}
 .movil .colores button::before{inset:-12px -10.5px -16px}
 .movil .valor-opcion input{flex:none;width:200px;height:22px;margin:-3px -25px;font-size:16px;transform:scale(.75)} /* con menos de 16 px, el iPhone acerca la página al escribir */
-.movil #ajustes :is(input,select){font-size:16px}
-/* Angosta: a la izquierda, para no tapar Ajustes */
-@media(max-width:480px){.cabecera{left:12px;transform:none;gap:8px}.ayuda{left:0;margin:0}}
-@media(max-width:350px){.direcciones{gap:0}.direcciones button{width:80px}}
-@media(prefers-reduced-motion:reduce){.direcciones::before{transition:none!important;animation:none!important}.circulo,.barra button,.opciones button,input[role=switch],input[role=switch]::after{transition:none}.opciones,.fila,.direcciones button{animation:none}}
+@media(prefers-reduced-motion:reduce){.direcciones::before{transition:none!important;animation:none!important}.circulo,.barra button,.opciones button{transition:none}.opciones,.fila,.direcciones button{animation:none}}
 #estado{position:fixed;inset:0;margin:auto;width:max-content;max-width:90vw;height:20px;pointer-events:none}
 #estado[hidden]{display:none}
 </style>
@@ -136,7 +108,6 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 <link rel="modulepreload" href="./src/modelo.js">
 <link rel="modulepreload" href="./src/tela.js">
 <link rel="modulepreload" href="./src/layers.js">
-<link rel="modulepreload" href="./src/ajustes.js">
 <link rel="modulepreload" href="./src/disenos.js">
 <link rel="modulepreload" href="./src/fichi.js">
 <link rel="modulepreload" href="./src/direcciones.js">
@@ -150,10 +121,6 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radiu
 <body>
 <canvas id="escena" tabindex="0" role="application" aria-label="Camiseta 3D. Flechas izquierda y derecha para rotarla; con Shift, las flechas mueven la cámara."></canvas>
 <div id="editor"></div>
-<details id="ajustes">
-  <summary>Ajustes</summary>
-  <div class="panel"></div>
-</details>
 <p id="estado" role="status">Cargando</p>
 <script type="module" src="./src/main.js"></script>
 </body>

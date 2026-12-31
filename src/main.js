@@ -6,7 +6,6 @@ import { Desenfoque } from './desenfoque.js'
 import { traer } from './modelo.js'
 import { Tela } from './tela.js'
 import { Capas, vestir, repetida } from './layers.js'
-import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
 import { DIRECCIONES } from './direcciones.js'
 import { crearEditor, armarCapas, inicial, bordado, imagenes } from './editor.js'
@@ -69,7 +68,7 @@ function addLights(list) {
   }
 }
 
-// ---------- Valores del panel ----------
+// ---------- Valores de config.js ----------
 const fino = { uRib: { value: repetida('./disenos/tela/rib.avif', renderer) }, uTejidoN: { value: null }, uTejidoR: { value: null }, uArrugas: { value: null }, uRaso: { value: new THREE.Vector4() }, uRayas: { value: new THREE.Vector2() }, uTela: { value: new THREE.Vector4() }, uArr: { value: new THREE.Vector3() }, uFino: { value: new THREE.Vector3() }, uCaja: { value: new THREE.Vector4() }, uZona: { value: new THREE.Vector4() }, uBordado: { value: new THREE.Vector4() }, uBordadoC: { value: null }, uBordadoN: { value: null } }, deTela = []
 const telas = new Map(), texturasDe = id => { // se cargan recién cuando se usan
   const t = CATALOGO.telas[id]; if (!telas.has(id)) telas.set(id, [t.normal, t.roughness, t.arrugas.normal].map(u => repetida(u, renderer)))
@@ -110,10 +109,11 @@ const desplazar = (px, py) => { // lo que está bajo el cursor acompaña a la ma
 
 // ---------- Tamaño y resolución ----------
 let calidad = 1 // baja sola si la placa no llega a 60 cuadros
+const TOPE = 8e6 // píxeles: en pantallas muy grandes, más que esto cuesta y no se nota
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight
   if (!w || !h) return
-  const d = Math.max(1, THREE.MathUtils.clamp(devicePixelRatio, 1.5, LIVIANO?.nitidez ?? 2) * calidad) // nunca menos que la pantalla común: más abajo se ven los bordes
+  const d = Math.max(1, Math.min(THREE.MathUtils.clamp(devicePixelRatio, 1.5, LIVIANO?.nitidez ?? 2), Math.sqrt(TOPE / (w * h))) * calidad) // nunca menos que la pantalla común: más abajo se ven los bordes
   renderer.setPixelRatio(d); renderer.setSize(w, h, false)
   camera.aspect = w / h; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(12 / V.camara.lente)) // sensor de 24 mm de alto
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
@@ -320,13 +320,13 @@ canvas.addEventListener('webglcontextrestored', () => { ambienteViejo = true; co
 try {
   const compuesta = componer()
   await cargar(activa); await compuesta; mostrar()
-  const ajustes = CONFIG.ajustes ? crearAjustes($('ajustes'), V, aplicar, CONFIG.materiales) : ($('ajustes').remove(), null)
+  const medidor = pide.has('medir') && Object.assign(document.body.appendChild(document.createElement('p')), { id: 'medidor' }) // ?medir=1: cómo está rindiendo
   aplicar(); await estudio; resize()
   await renderer.compileAsync(scene, camera)
   if ($('estado').textContent.startsWith('Cargando')) say('')
 
   // ---------- Cuadro a cuadro ----------
-  const reloj = new THREE.Clock(); let cuadros = 0, seguidos = 0, lento = 0, media = 16, limite = 1, corte = 0
+  let cuadros = 0, suma = 0, buenos = 0, seguidos = 0, media = 16, corte = 0
   // La luz que pasa por encima de lo seleccionable. Espera mientras se está eligiendo.
   const B = CONFIG.brillo; let pasada = B.cada - 1.5
   const destello = dt => {
@@ -336,11 +336,19 @@ try {
     pasada += dt; const k = (pasada - B.cada) / B.dura
     if (k > 1) pasada = 0; else if (k > 0) { z.x = THREE.MathUtils.lerp(-1.6, 1.6, k); z.y = B.fuerza; refrescar() }
   }
+  // Los fondos desenfocados de la barra y la cabecera cuestan: van solo cuando la camiseta puede quedar atrás
+  let tapado = null
+  const tapar = () => {
+    const h = canvas.clientHeight, k = h / 2 * camera.zoom / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.position.z - half.z * 0.5))
+    const si = mode === 'tela' || girando || h / 2 - (half.y - vista.y) * k < 64 || h / 2 - (half.y + vista.y) * k < 72
+    if (si !== tapado) document.documentElement.classList.toggle('tapado', tapado = si)
+  }
   const cuadro = (dt, pasos) => {
     if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
     if (vista.distanceToSquared(destino) > 1e-9) { vista.lerp(destino, 1 - Math.exp(-dt * 18)); camera.position.x = vista.x; camera.position.y = vista.y; camera.updateMatrixWorld(); refrescar() }
     if (tela.avanzar(dt, spin, pasos)) refrescar()
     avanzarGiro(dt); destello(dt); editor?.cuadro(dt)
+    tapar()
     if (!pintar) return false
     pintar--
     if (ambienteViejo) iluminar()
@@ -349,22 +357,30 @@ try {
     return true
   }
   let previo = 0, peorCuadro = 0, trabajo = 0 // para el medidor
-  let peor = 0, enVano = 0 // si bajar la resolución no ayuda, el límite es otro (el modo ahorro va a 30): se deja como estaba
+  // Resolución según lo que rinda la placa. Con zoom la tela ocupa toda la pantalla y cuesta más: se recuerda aparte, así al alejarse vuelve la nitidez.
+  const tramos = [0, 1].map(() => ({ calidad: 1, limite: 1, antes: 1, peor: 0, enVano: 0, bajo: false, fija: false })); let tramo = tramos[0]
+  const poner = c => { tramo.calidad = c; cuadros = suma = buenos = 0; if (c !== calidad) { calidad = c; resize() } }
+  function medir(ms) {
+    suma += ms; if (++cuadros < 45) return
+    const s = tramo; media = suma / cuadros; cuadros = suma = 0
+    if (media > 21 && !s.fija) {
+      const puede = calidad > 0.5 && renderer.getPixelRatio() > 1; buenos = 0
+      if (s.bajo) { if (media > s.peor * 0.92) s.enVano++; else { s.enVano = 0; s.antes = calidad } }
+      // Si bajarla no ayuda, el límite es otro (el modo ahorro va a 30): vuelve a como estaba y queda así
+      if (s.enVano > 1 || s.enVano && !puede) { s.fija = true; poner(s.antes) }
+      else if (puede) { s.limite = calidad; s.peor = media; s.bajo = true; poner(Math.max(0.5, calidad * THREE.MathUtils.clamp(Math.sqrt(17 / media), 0.65, 0.88))) } // de una vez, no de a escalones
+      else s.bajo = false
+    } else if (media < 17.5) { s.bajo = false; if (++buenos > 8 && calidad < s.limite * 0.86) poner(Math.min(1, calidad / 0.85)) }
+  }
   renderer.setAnimationLoop(t => {
     const paso = previo ? (t - previo) / 1000 : 0; previo = t // la hora de la pantalla es pareja; la del reloj, no
-    const dt = Math.min(Math.max(LIVIANO ? paso : reloj.getDelta(), 0), 0.1), antes = performance.now(), dibujo = cuadro(dt)
+    const dt = Math.min(Math.max(paso, 0), 0.1), antes = performance.now(), dibujo = cuadro(dt)
     peorCuadro = Math.max(peorCuadro, paso * 1000); trabajo = Math.max(trabajo, performance.now() - antes)
-    // Resolución según lo que rinda la placa, medida solo en cuadros consecutivos
-    if (dibujo && ++seguidos > 5) {
-      media += (dt * 1000 - media) * 0.08; cuadros++
-      if (media > 21 && cuadros > 40 && calidad > 0.5 && renderer.getPixelRatio() > 1 && enVano < 2) {
-        enVano = media > peor * 0.92 && peor ? enVano + 1 : 0; peor = media
-        if (enVano === 2) calidad = Math.min(1, calidad / 0.85 ** 2); else { limite = calidad; calidad = Math.max(0.5, calidad * 0.85) }
-        cuadros = 0; media = 16; resize()
-      }
-      else if (media < 17.5 && cuadros > 400 && calidad < limite * 0.86) { calidad = Math.min(1, calidad / 0.85); cuadros = 0; resize() }
-    } else if (!dibujo) seguidos = 0
-    if (ajustes?.abierto && t > corte) { corte = t + 400; ajustes.medir(`${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · peor ${Math.round(peorCuadro)} ms · código ${trabajo.toFixed(1)} ms · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}${LIVIANO ? ' · celular' : ''}`); peorCuadro = trabajo = 0 }
+    const toca = tramos[tramo === tramos[1] ? +(camera.zoom > 1.3) : +(camera.zoom > 1.6)]
+    const asentado = Math.abs(zoom - camera.zoom) < 0.02 // recién cuando el zoom se asentó
+    if (toca !== tramo && asentado) { tramo = toca; seguidos = 0; poner(tramo.calidad) }
+    if (!dibujo || !asentado) seguidos = cuadros = suma = 0; else if (++seguidos > 5) medir(dt * 1000)
+    if (medidor && t > corte) { corte = t + 400; medidor.textContent = `${dibujo ? Math.round(1000 / media) + ' cuadros/s' : 'En reposo'} · peor ${Math.round(peorCuadro)} ms · código ${trabajo.toFixed(1)} ms · tela ${tela.ms.toFixed(1)} ms · ${canvas.width} × ${canvas.height}${LIVIANO ? ' · celular' : ''}`; peorCuadro = trabajo = 0 }
   })
   // Recién con la primera en pantalla se baja lo demás, de lo más probable a lo menos: primero lo que falta de esta dirección, después la otra
   if (CONFIG.editor) setTimeout(async () => {

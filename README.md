@@ -13,7 +13,7 @@ Cada dirección de diseño es un paquete aparte, listado en `src/direcciones.js`
 - **A:** `src/disenos.js` y `disenos/miami/`. Se personaliza sobre la camiseta.
 - **B:** `src/fichi.js` y `disenos/fichi/`. Una sola base con seis opciones ("Bases v2" de Figma), con los sponsors en un lugar fijo y sin parche. En la Base 6 van en la espalda, en celeste, y se elige cuál arriba y cuál abajo (`atras`); nunca se repiten. El nombre y el número se escriben sobre la espalda: son las formas y el lugar de la versión 3 de A, con sus colores y contornos en `dorsal`.
 
-En celulares y tablets se usa sola una versión liviana: plantilla de 2048 con las imágenes de `disenos/*/2k` (las genera `scripts/optimizar.py`), simulación con menos pasadas y calculada en cada cuadro (en la compu corre en otro hilo) y resolución que se adapta. Con Ajustes abierto, abajo se lee cómo está rindiendo. Los valores están en `movil`, en `src/config.js`. Un dedo sobre la camiseta tira de la tela y sobre el fondo la rota; con dos se acerca y se mueve. `?movil=1` la prueba en la compu.
+En celulares y tablets se usa sola una versión liviana: plantilla de 2048 con las imágenes de `disenos/*/2k` (las genera `scripts/optimizar.py`), simulación con menos pasadas y calculada en cada cuadro (en la compu corre en otro hilo) y resolución que se adapta. Con `?medir=1` se lee abajo cómo está rindiendo, en cualquier equipo. Los valores están en `movil`, en `src/config.js`. Un dedo sobre la camiseta tira de la tela y sobre el fondo la rota; con dos se acerca y se mueve. `?movil=1` la prueba en la compu.
 
 `?d=b` abre en esa dirección y `?solo=b` muestra esa sola, sin el selector.
 
@@ -51,9 +51,8 @@ Se exportan las mallas visibles con modificador Armature. La más grande es la c
 
 ## Archivos
 
-- `src/config.js`: valores de arranque. El botón "Copiar" del panel devuelve el bloque `valores` para pegar ahí. `ajustes: false` saca el panel.
+- `src/config.js`: todos los valores de la tela, el material, la luz y la cámara, en `valores`.
 - `src/cloth.js`: simulación de tela y deformación de la malla en GPU. `src/hilo.js` la corre en un hilo aparte y `src/tela.js` es su cara en la página.
-- `src/ajustes.js`: panel de valores.
 - `src/main.js`: escena, luces, puntero y resolución automática.
 - `vendor/`: three.js 0.180.0.
 

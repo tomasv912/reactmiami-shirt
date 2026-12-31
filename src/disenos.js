@@ -108,7 +108,7 @@ export const CATALOGO = {
   },
   tramaEnImpreso: 0.12, // cuánta trama se nota debajo de un vinilo
 
-  // Telas. Se elige en Ajustes o en `material.tela`, en src/config.js. Las imágenes salen de scripts/tela.py.
+  // Telas. Se elige en `material.tela`, en src/config.js. Las imágenes salen de scripts/tela.py.
   // `repeticion` = veces que entra en el ancho de la plantilla (unos 125 cm), `celdas` = puntos o hilos de la trama por lado en la imagen.
   // `arrugas`: las finas; `reposo` siempre visibles, las del movimiento se regulan en el panel.
   // `rugosidad`: multiplica la del material (menos = más brillo). `metal`: cuánto se tiñe el brillo con el color de la tela.
