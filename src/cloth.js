@@ -24,7 +24,7 @@ export class Cloth {
       if (!seen.has(k)) { seen.set(k, src.length); src.push(i) }
       remap.push(seen.get(k))
     }
-    const n = this.n = src.length; this.origen = src
+    const n = this.n = src.length
     this.rest = new Float32Array(n * 3); this.loose = new Float32Array(n); this.sleeve = new Float32Array(n); this.rigid = new Float32Array(n); this.fold = new Float32Array(n)
     src.forEach((s, i) => {
       this.rest.set([gp.getX(s), gp.getY(s), gp.getZ(s)], i * 3)
@@ -53,22 +53,7 @@ export class Cloth {
     this.root = { yaw: 0, yawVel: 0, pitch: 0, pitchTo: 0, off: new V(), offVel: new V() }
     this.matrix = new THREE.Matrix4()
     this.drag = null; this.hover = null; this.clock = 0
-    this.forma = this.rest // la prenda como se modeló: a ella está atada la malla fina
     this.frames(this.pos, this.quat, true); this.upload()
-  }
-
-  // Otra pose de reposo: colgada de la percha (scripts/colgar.mjs). `pose`: las posiciones, en el orden de la malla original.
-  colgar(pose, alto) {
-    const R = this.rest = new Float32Array(this.n * 3), n = this.n; this.origen.forEach((s, i) => { for (let k = 0; k < 3; k++) R[i * 3 + k] = pose[s * 3 + k] })
-    this.colgada = true; this.core.fill(0) // ya no hay un cuerpo adentro
-    for (const A of ['pos', 'old', 'target', 'before']) this[A] = R.slice()
-    for (let c = 0; c < this.cl.length; c++) { const a = this.ca3[c], b = this.cb3[c]; this.cl[c] = Math.hypot(R[a] - R[b], R[a + 1] - R[b + 1], R[a + 2] - R[b + 2]) }
-    for (let i = 0; i < n; i++) { const d = Math.hypot(Math.max(0, Math.abs(R[i * 3]) - 0.45), Math.max(0, alto - 0.12 - Math.abs(R[i * 3]) * 0.4 - R[i * 3 + 1])); this.loose[i] = clamp(d / 1.5, 0, 1) ** 0.8 } // sujeta donde apoya, suelta hacia abajo
-    for (const p of this.pieces) {
-      const c = [0, 0, 0], l = p.ids.length; for (const i of p.ids) for (let k = 0; k < 3; k++) c[k] += R[i * 3 + k] / l
-      p.ids.forEach((i, j) => { for (let k = 0; k < 3; k++) p.rel[j * 3 + k] = R[i * 3 + k] - c[k] })
-    }
-    this.computeNormals(this.pos); this.frames(this.pos, this.quat, true); this.upload()
   }
 
   buildConstraints() {
@@ -224,7 +209,7 @@ export class Cloth {
     for (let i = 0; i < this.n; i++) {
       const o = i * 8, p = i * 3, q = i * 4
       // posición guardada como traslación: x' = R·x + t
-      const qx = this.quat[q], qy = this.quat[q + 1], qz = this.quat[q + 2], qw = this.quat[q + 3], x = this.forma[p], y = this.forma[p + 1], z = this.forma[p + 2]
+      const qx = this.quat[q], qy = this.quat[q + 1], qz = this.quat[q + 2], qw = this.quat[q + 3], x = this.rest[p], y = this.rest[p + 1], z = this.rest[p + 2]
       const tx = 2 * (qy * z - qz * y), ty = 2 * (qz * x - qx * z), tz = 2 * (qx * y - qy * x)
       D[o] = this.pos[p] - (x + qw * tx + qy * tz - qz * ty); D[o + 1] = this.pos[p + 1] - (y + qw * ty + qz * tx - qx * tz); D[o + 2] = this.pos[p + 2] - (z + qw * tz + qx * ty - qy * tx)
       D[o + 3] = this.fold[i]
@@ -278,7 +263,7 @@ export class Cloth {
 
   // Pares de partículas que están cerca ahora pero no lo estaban en reposo. Se buscan una vez por paso.
   findContacts() {
-    const P = this.pos, R = this.forma, n = this.n, S = 0.075, M = 4096
+    const P = this.pos, R = this.rest, n = this.n, S = 0.075, M = 4096
     const head = this.head ??= new Int32Array(M), next = this.next ??= new Int32Array(n); head.fill(-1)
     const A = this.hitA ??= new Uint32Array(6000), Z = this.hitB ??= new Uint32Array(6000), hash = (x, y, z) => ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & (M - 1)
     let c = 0
@@ -355,8 +340,7 @@ export class Cloth {
     r.pitchTo = clamp(r.pitchTo + spin.dy, -0.45, 0.45); spin.dy = 0
     r.pitch += (r.pitchTo - r.pitch) * 0.12
     // Al tirar, el conjunto cede un poco
-    if (this.colgada) r.pitchTo = 0, r.offVel.set(0, 0, 0) // de la percha solo gira
-    const pull = new V(); if (g && !this.colgada) pull.copy(g.now).multiplyScalar(0.07)
+    const pull = new V(); if (g) pull.copy(g.now).multiplyScalar(0.07)
     r.offVel.addScaledVector(pull.sub(r.off), 60 * STEP).multiplyScalar(Math.exp(-STEP * 11)); r.off.addScaledVector(r.offVel, STEP)
     this.before.set(this.target)
     this.matrix.makeRotationFromEuler(new THREE.Euler(r.pitch, r.yaw, 0)).setPosition(r.off)
