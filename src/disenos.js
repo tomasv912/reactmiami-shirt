@@ -25,7 +25,7 @@ export const CATALOGO = {
   modelos: [
     { id: '1', nombre: 'Base 1', vivos: ['relieve', 'relieve_mangas'], propio: { version: 'react', sponsor: 'react-3', sponsor2: 'databricks', sponsor3: 'neon', pecho: 'vertical', escudo: 'negro-rosa', dorsal: '1' } },
     { id: '2', nombre: 'Base 2', vivos: ['vivos-2'], propio: { version: 'abajo', sponsor: 'databricks', sponsor2: 'neon', miami: 'negra', pecho: 'numero', escudo: 'rosa-verde', mangas: 'logo-negro', dorsal: '2' } },
-    { id: '3', nombre: 'Base 3', vivos: ['vivos-3'], propio: { version: 'frente', sponsor: 'neon', sponsor2: 'databricks', miami: 'lisa', miamiLugar: 0, escudo: 'blanco', mangas: 'logo-negro', dorsal: '3' } },
+    { id: '3', nombre: 'Base 3', vivos: ['vivos-3'], propio: { version: 'frente', sponsor: 'neon', sponsor2: 'databricks', miami: 'lisa', miamiLugar: 0, escudo: 'blanco', mangas: 'patron-palmeras', dorsal: '3' } },
   ],
   // Los colores de cada modelo, en el orden de la barra; el primero es el de arranque. `muestra`: el círculo. `cuello`: el símbolo de la nuca, en vinilo.
   // `cremaEnNegro`: sobre un cuerpo crema, lo impreso en crema va en negro; si es un número, solo hasta esa altura de la plantilla. `tubitos` (opcional): su color; si no, el del diseño en ese lugar.
@@ -37,7 +37,7 @@ export const CATALOGO = {
     { modelo: '2', color: 'verde', nombre: 'Green', muestra: '#53e5d0', cuello: 'naranja', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
     { modelo: '2', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'rosa', dorsal: { borde: '#fe7ab7', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
     { modelo: '3', color: 'crema', nombre: 'Cream', muestra: '#fff5dc', cuello: 'naranja', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: true },
-    { modelo: '3', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#53e5d0,#f765b8 60%,#000)', cuello: 'verde', dorsal: { borde: '#fff5dc', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: 1930, tubitos: '#000000', propio: { mangas: 'patron-palmeras' } },
+    { modelo: '3', color: 'degrade', nombre: 'Gradient', muestra: 'linear-gradient(#53e5d0,#f765b8 60%,#000)', cuello: 'verde', dorsal: { borde: '#fff5dc', simbolo: '#fa9a01', tinta: '#000000' }, cremaEnNegro: 1930, tubitos: '#000000' },
     { modelo: '3', color: 'rosa', nombre: 'Pink', muestra: '#fe7ab7', cuello: 'crema', dorsal: { borde: '#53e5d0', simbolo: '#fa9a01' } },
   ].map(b => ({ ...b, id: `base-${b.modelo}-${b.color}`, imagen: `${D}base-${b.modelo}-${b.color}.webp`, impreso: `${D}cuello-${b.cuello}.webp`, acabado: 'mate' })),
 

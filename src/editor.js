@@ -5,7 +5,7 @@ import { letrero, limpiar, numeroPecho, cajaPecho } from './dorsal.js'
 import { nodo, FLECHA, CRUZ } from './barra.js'
 
 // Personalización sobre la camiseta. Cada cosa intercambiable lleva un círculo apoyado en la tela: con el cursor encima, o al tocarlo, aparece su panel.
-const CLAVE = 'camiseta-propuesta-4'
+const CLAVE = 'camiseta-propuesta-5'
 const de = (lista, id) => lista.find(o => o.id === id)
 const SPONSORS = [...C.sponsors, ...C.principales], marca = id => de(SPONSORS, id).marca
 const TRES = ['sponsor', 'sponsor2', 'sponsor3']
