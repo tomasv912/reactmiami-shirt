@@ -8,7 +8,9 @@ import { Tela } from './tela.js'
 import { Capas, vestir, repetida } from './layers.js'
 import { crearAjustes } from './ajustes.js'
 import { CATALOGO } from './disenos.js'
-import { DIRECCIONES } from './direcciones.js'
+import { DIRECCIONES, SECCIONES } from './direcciones.js'
+import { crearColgador, crearPercha, ALTO } from './colgador.js'
+import { PERCHA } from './percha.js'
 import { crearEditor, armarCapas, inicial, bordado, imagenes } from './editor.js'
 import { crearFijo } from './fijo.js'
 import { crearBarra } from './barra.js'
@@ -189,11 +191,15 @@ canvas.addEventListener('wheel', e => {
 
 // ---------- Direcciones ----------
 // Cada una tiene su modelo, su tela y lo que se eligió en ella. En pantalla hay una sola: `activa`.
+// En la sección Comparison se ve la misma camiseta, colgada: otra tela con otra pose (`colgada`).
 const capas = new Capas(renderer), giro = new THREE.Group(); scene.add(giro) // `giro`: solo para pasar de una a otra
 const desenfoque = new Desenfoque(renderer, scene, camera, giro, CONFIG.obturador)
-const pide = new URLSearchParams(location.search), sola = DIRECCIONES.find(d => d.id === pide.get('solo')), ULTIMA = 'camiseta-direccion'
-let guardada = null; try { guardada = localStorage.getItem(ULTIMA) } catch {}
+const pide = new URLSearchParams(location.search), sola = DIRECCIONES.find(d => d.id === pide.get('solo')), ULTIMA = 'camiseta-direccion', SECCION = 'camiseta-seccion'
+let guardada = null, parte = null; try { guardada = localStorage.getItem(ULTIMA); parte = localStorage.getItem(SECCION) } catch {}
 let activa = sola ?? DIRECCIONES.find(d => d.id === pide.get('d')) ?? DIRECCIONES.find(d => d.id === guardada) ?? DIRECCIONES[0], pedida = activa
+let seccion = [pide.get('s'), parte].find(s => SECCIONES.some(x => x.id === s)) ?? SECCIONES[0].id, seccionPedida = seccion; if (!CONFIG.editor) seccion = seccionPedida = SECCIONES[0].id
+const colgando = () => seccion === 'comparison', enEscena = (d = activa, s = seccion) => s === 'comparison' ? d.percha : d // lo que se ve: { grupo, tela, half }
+const colgador = crearColgador(); scene.add(colgador); desenfoque.quietos.push(colgador)
 const bordados = new Map(), cargarBordado = url => {
   if (!bordados.has(url)) bordados.set(url, Promise.all(['bordado', 'relieve'].map(async n => {
     const t = await new THREE.TextureLoader().loadAsync(`${url}-${n}.webp`)
@@ -201,13 +207,18 @@ const bordados = new Map(), cargarBordado = url => {
   })).catch(e => { bordados.delete(url); throw e }))
   return bordados.get(url)
 }
+// Los círculos y paneles son solo de la sección Directions
+const personalizar = (si = true) => {
+  si &&= !colgando(); editor = si ? activa.editor : null; for (const d of DIRECCIONES) d.editor?.mostrar(si && d === activa)
+  if (!editor) fino.uZona.value.y = fino.uZona.value.w = 0
+}
 // Muestra la dirección activa. Cada modelo lleva sus vivos: cambian junto con el diseño
 const mostrar = () => {
-  for (const d of DIRECCIONES) if (d.grupo) d.grupo.visible = d === activa
-  editor = activa.editor; for (const d of DIRECCIONES) d.editor?.mostrar(d === activa)
-  if (!activa.grupo) return
-  if (tela !== activa.tela) desenfoque.cortar()
-  tela = activa.tela; half = activa.half
+  for (const d of DIRECCIONES) for (const s of SECCIONES) { const v = enEscena(d, s.id); if (v?.grupo) v.grupo.visible = v === enEscena() }
+  personalizar(); const v = enEscena()
+  if (!v?.grupo) return
+  if (tela !== v.tela) desenfoque.cortar()
+  tela = v.tela; half = v.half
   const { bases, modelos } = activa.catalogo, { modelo, tubitos } = bases.find(b => b.id === activa.estado.base), si = modelos.find(m => m.id === modelo).vivos, h = parseInt((tubitos ?? '#000000').slice(1), 16)
   for (const [rol, malla] of activa.mallas) { malla.visible = si.includes(rol); malla.material.userData.propio.value.set((h >> 16) / 255, (h >> 8 & 255) / 255, (h & 255) / 255, tubitos ? 1 : 0) }
 }
@@ -233,9 +244,9 @@ for (const d of DIRECCIONES) {
   const estado = d.editor?.estado ?? inicial()
   Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), imagenes, elegirBase: id => d.editor.elegirBase(id) })
 }
-editor = activa.editor; for (const d of DIRECCIONES) d.editor?.mostrar(d === activa)
-const barra = CONFIG.editor ? crearBarra($('editor'), { direcciones: sola ? [sola] : DIRECCIONES, alElegir: (d, id) => { sacude = !quieto; d.elegirBase(id) }, alCambiar: d => cambiarA(d) }) : null
-barra?.mostrar(activa); barra?.marcar(activa.id)
+personalizar()
+const barra = CONFIG.editor ? crearBarra($('editor'), { secciones: SECCIONES, direcciones: sola ? [sola] : DIRECCIONES, alElegir: (d, id) => { sacude = !quieto; d.elegirBase(id) }, alCambiar: (d, s) => cambiarA(d ?? pedida, s) }) : null
+barra?.mostrar(activa); barra?.marcar(activa.id, seccion)
 
 // Trae el modelo de una dirección y le arma la tela y los materiales. Una sola vez.
 const cargar = d => d.lista ??= (async () => {
@@ -248,7 +259,7 @@ const cargar = d => d.lista ??= (async () => {
   for (const { geometry } of piezas) geometry.translate(-c.x, -c.y, -c.z)
   const suya = await Tela.crear(proxy.geometry, mallas.map(m => m.geometry), V.tela), grupo = new THREE.Group(), vivos = []
   grupo.visible = false
-  for (const { geometry, rol, material: nombre } of mallas) {
+  const vestida = async ({ geometry, rol, material: nombre }, suya) => {
     const m = drape(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: datos.materiales?.[nombre]?.Roughness ?? 0.5 }), suya)
     const encima = k => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -k, polygonOffsetUnits: -k }) // apoyado sobre la tela, sin que lo atraviese
     if (nombre === 'Tag') {
@@ -257,15 +268,29 @@ const cargar = d => d.lista ??= (async () => {
       vestir(m, capas, 'hilo', CONFIG.texturas + 'hilo.webp', fino, renderer); m.transparent = true; m.depthWrite = false; encima(4)
     } else if (nombre === 'Stiff' && rol !== 'sleeves') vestir(m, capas, 'stiff', null, fino, renderer)
     else { vestir(m, capas, 'tela', null, fino, renderer, rol === 'sleeves'); m.roughness = V.material.rugosidad; deTela.push(m); if (rol !== 'camiseta') encima(2) } // la franja del hombro va en rib, con lo impreso encima
-    if (rol === 'camiseta' && nombre === 'Remera_quads') d.editor?.conectar(suya, geometry)
-    const malla = new THREE.Mesh(geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1; grupo.add(malla)
+    const malla = new THREE.Mesh(geometry, m); malla.frustumCulled = false; if (m.transparent) malla.renderOrder = 1
     if (d.catalogo.modelos.some(m => m.vivos.includes(rol))) vivos.push([rol, malla])
+    return malla
   }
-  giro.add(grupo); Object.assign(d, { grupo, tela: suya, mallas: vivos, half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5) })
+  for (const p of mallas) grupo.add(await vestida(p, suya))
+  const cuerpo = mallas.find(p => p.rol === 'camiseta' && p.material === 'Remera_quads'); d.editor?.conectar(suya, cuerpo.geometry)
+  giro.add(grupo); Object.assign(d, { grupo, tela: suya, mallas: vivos, half: box.getSize(new THREE.Vector3()).multiplyScalar(0.5), piezas: { proxy, mallas, vestida, c } })
   return d
 })().catch(e => { d.lista = null; throw e })
 
-// De una dirección a otra: la camiseta gira hasta quedar de canto y ahí entra la nueva, mirando hacia el mismo lado
+// La misma camiseta en la percha: comparte las mallas, con otra tela. El eje de giro pasa por el gancho.
+const colgar = d => d.lista2 ??= (async () => {
+  await cargar(d); const { proxy, mallas, vestida, c } = d.piezas, [{ geometry: g }] = await traer(d.colgada)
+  g.computeBoundingBox(); const piso = g.boundingBox.min.y - c.y, medio = (ALTO - c.y + piso) / 2, half = new THREE.Vector3(g.boundingBox.max.x, (ALTO - c.y - piso) / 2, 0.35)
+  g.translate(-c.x, -c.y - medio, -PERCHA.z)
+  const suya = await Tela.crear(proxy.geometry, [], V.tela, { pose: g.attributes.position.array, alto: PERCHA.alto - c.y - medio }), grupo = new THREE.Group(), percha = crearPercha()
+  grupo.visible = false; for (const p of mallas) grupo.add(await vestida(p, suya))
+  percha.position.y = colgador.position.y = -c.y - medio; grupo.add(percha); desenfoque.quietos.push(percha); giro.add(grupo)
+  d.percha = { grupo, tela: suya, half, percha }
+})().catch(e => { d.lista2 = null; throw e })
+const traerVista = (d, s) => s === 'comparison' ? colgar(d) : cargar(d)
+
+// De una dirección o sección a otra: la camiseta gira hasta quedar de canto y ahí entra la nueva, mirando hacia el mismo lado
 let pase = null
 const girar = (de, a, dura, curva) => quieto ? null : new Promise(fin => { pase = { de, a, dura, curva, t: 0, fin } })
 const avanzarGiro = dt => {
@@ -274,30 +299,31 @@ const avanzarGiro = dt => {
   if (k === 1) { pase = null; p.fin() }
 }
 let cambiando = false
-async function cambiarA(d) {
-  pedida = d; barra?.marcar(d.id, !d.grupo); if (cambiando) return
+async function cambiarA(d, s = seccionPedida) {
+  const falta = !enEscena(d, s)?.grupo && (s !== seccion ? 'seccion' : 'direccion')
+  pedida = d; seccionPedida = s; barra?.marcar(d.id, s, falta); if (cambiando) return
   cambiando = true
   try {
-    while (pedida !== activa) {
-      const nueva = pedida, d = DIRECCIONES.indexOf(nueva) > DIRECCIONES.indexOf(activa) ? 1 : -1
-      await cargar(nueva); await Promise.all([nueva.armar(capas), cargarBordado(nueva.bordado().url), renderer.compileAsync(nueva.grupo, camera, scene)])
-      if (pedida !== nueva) continue
-      barra?.marcar(nueva.id); editor?.mostrar(false); barra?.mostrar(nueva, d)
+    while (pedida !== activa || seccionPedida !== seccion) {
+      const nueva = pedida, parte = seccionPedida, d = (parte !== seccion ? parte === 'comparison' : DIRECCIONES.indexOf(nueva) > DIRECCIONES.indexOf(activa)) ? 1 : -1
+      await traerVista(nueva, parte); const v = enEscena(nueva, parte); await Promise.all([nueva.armar(capas), cargarBordado(nueva.bordado().url), renderer.compileAsync(v.grupo, camera, scene)])
+      if (pedida !== nueva || seccionPedida !== parte) continue
+      barra?.marcar(nueva.id, parte); personalizar(false); barra?.mostrar(nueva, d)
       tela.endDrag(); tela.touch(null); spin.active = false; mode = null; over = false; girando = true
       await girar(0, d * Math.PI / 2, 0.38, k => k * k)
-      nueva.tela.poner(activa.tela.yaw); activa = nueva; nueva.tela.avanzar(0, { active: false, dx: 0, dy: 0 }, 1); await nueva.tela.turno
+      v.tela.poner(tela.yaw); activa = nueva; seccion = parte; await v.tela.turno; v.tela.avanzar(0, { active: false, dx: 0, dy: 0 }, 1); await v.tela.turno
       await componer(); resize(); giro.rotation.y = quieto ? 0 : -d * Math.PI / 2; desenfoque.cortar()
       await girar(-d * Math.PI / 2, 0, 0.62, k => 1 - (1 - k) ** 3); girando = false
-      try { localStorage.setItem(ULTIMA, activa.id) } catch {}
+      try { localStorage.setItem(ULTIMA, activa.id); localStorage.setItem(SECCION, seccion) } catch {}
     }
-  } catch (e) { console.error(e); pedida = activa; say('No se pudo cargar esta dirección'); setTimeout(say, 3000, '') }
-  girando = false; cambiando = false; barra?.marcar(activa.id); barra?.mostrar(activa); editor?.mostrar(true)
+  } catch (e) { console.error(e); pedida = activa; seccionPedida = seccion; say('No se pudo cargar esta parte'); setTimeout(say, 3000, '') }
+  girando = false; cambiando = false; barra?.marcar(activa.id, seccion); barra?.mostrar(activa); personalizar()
 }
 
 // ---------- Arranque ----------
 try {
   const compuesta = componer()
-  await cargar(activa); await compuesta; mostrar()
+  await traerVista(activa, seccion); await compuesta; mostrar()
   const ajustes = CONFIG.ajustes ? crearAjustes($('ajustes'), V, aplicar, CONFIG.materiales) : ($('ajustes').remove(), null)
   aplicar(); await estudio; resize()
   await renderer.compileAsync(scene, camera)
@@ -318,6 +344,8 @@ try {
     if (Math.abs(zoom - camera.zoom) > 1e-4) { camera.zoom += (zoom - camera.zoom) * (1 - Math.exp(-dt * 10)); camera.updateProjectionMatrix(); refrescar() }
     if (vista.distanceToSquared(destino) > 1e-9) { vista.lerp(destino, 1 - Math.exp(-dt * 18)); camera.position.x = vista.x; camera.position.y = vista.y; camera.updateMatrixWorld(); refrescar() }
     if (tela.avanzar(dt, spin, pasos)) refrescar()
+    if (activa.percha) activa.percha.percha.rotation.y = activa.percha.tela.yaw
+    if (colgador.userData.avanzar(colgando(), quieto ? 1 : dt)) refrescar()
     avanzarGiro(dt); destello(dt); editor?.cuadro(dt)
     if (!pintar) return false
     pintar--
@@ -340,8 +368,9 @@ try {
   if (CONFIG.editor) setTimeout(async () => {
     await capas.precargar(activa.imagenes())
     for (const d of sola ? [] : DIRECCIONES) if (!d.grupo) { await cargar(d).then(() => Promise.all([d.armar(capas), cargarBordado(d.bordado().url)])).catch(() => {}); await capas.precargar(d.imagenes()) }
+    for (const d of sola ? [sola] : DIRECCIONES) await colgar(d).catch(() => {})
   }, 500)
   // Para pruebas: avance exacto, sin depender del reloj
-  if (LOCAL) window.__app = { get editor() { return editor }, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, DIRECCIONES, cambiarA, giro, desenfoque, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
+  if (LOCAL) window.__app = { get editor() { return editor }, set pasada(v) { pasada = v }, get tela() { return tela }, get activa() { return activa }, get girando() { return cambiando }, get seccion() { return seccion }, colgador, DIRECCIONES, cambiarA, giro, desenfoque, V, spin, camera, capas, componer, renderer, scene, aplicar, resize, cuadro, get calidad() { return calidad },
     async avanzar(n) { renderer.setAnimationLoop(null); if (calidad !== 1) { calidad = 1; resize() } await tela.turno; tela.avanzar(0, spin, n); await tela.turno; refrescar(); cuadro(0.016, 1); await tela.turno } }
 } catch (err) { console.error(err); say('No se pudo cargar la camiseta') }

@@ -7,7 +7,7 @@ const PANTALLA = 'varying vec2 u; void main() { u = uv; gl_Position = vec4(posit
 
 export class Desenfoque {
   constructor(renderer, scene, camera, objeto, obturador) {
-    Object.assign(this, { renderer, scene, camera, objeto, obturador }); this.corte = true
+    Object.assign(this, { renderer, scene, camera, objeto, obturador }); this.corte = true; this.quietos = [] // lo que no es tela no deja rastro
     this.antesVP = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.mover = new THREE.Matrix4(); this.p = new THREE.Vector3(); this.q = new THREE.Vector3(); this.tam = new THREE.Vector2()
   }
   // Cambió la camiseta o su pose de golpe: ese salto no es movimiento
@@ -66,8 +66,9 @@ export class Desenfoque {
     r.setRenderTarget(this.color); r.render(scene, camera)
     u.uCloth.value = tela.texture; u.uAntes.value = tela.previa; u.uLado.value = tela.side; u.uVP.value.copy(this.vp); u.uVPAntes.value.copy(this.antesVP)
     u.k.value.set(tela.rapidez ? T / tela.lapso : 0, T / Math.max(dt, 0.004)); u.aspecto.value = w / h
+    const ocultos = this.quietos.filter(o => o.visible); for (const o of ocultos) o.visible = false
     scene.overrideMaterial = this.mVel; scene.background = null; r.setRenderTarget(this.vel); r.setClearColor(0, 0); r.clear(); r.render(scene, camera)
-    scene.overrideMaterial = null; scene.background = fondo; r.setClearColor(0, 1)
+    scene.overrideMaterial = null; for (const o of ocultos) o.visible = true; scene.background = fondo; r.setClearColor(0, 1)
     const d = this.mDil.uniforms; d.t.value = this.vel.texture; d.d.value.set(1 / vw, 0); this.pasar(this.mDil, this.dil[0]); d.t.value = this.dil[0].texture; d.d.value.set(0, 1 / vh); this.pasar(this.mDil, this.dil[1])
     this.mFin.uniforms.px.value.set(w, h); this.pasar(this.mFin, null); this.antesVP.copy(this.vp)
     return true

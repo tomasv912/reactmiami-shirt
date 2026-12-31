@@ -12,7 +12,7 @@ export class Motor {
   recibir(m) {
     if (m.ping) return {}
     if (m.crear) {
-      const c = this.tela = new Cloth(geometria(m.crear), m.params)
+      const c = this.tela = new Cloth(geometria(m.crear), m.params); if (m.pose) c.colgar(m.pose, m.alto)
       return { tris: c.tris, lado: c.side, enlaces: m.mallas.map(g => c.bind(geometria(g))), tex: c.texData.slice(), pos: c.pos.slice() }
     }
     const c = this.tela, t0 = performance.now(); let movida = false

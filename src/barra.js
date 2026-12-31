@@ -1,14 +1,14 @@
-// Lo fijo de la pantalla: arriba las direcciones, abajo la base y sus colores.
+// Lo fijo de la pantalla: arriba las secciones y las direcciones, abajo la base y sus colores.
 export const nodo = (tipo, clase, padre) => { const n = document.createElement(tipo); n.className = clase; if (tipo === 'button') n.type = 'button'; padre?.append(n); return n }
 export const FLECHA = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M7.4 3.2 4.6 6l2.8 2.8"/></svg>'
 const CURVA = 'cubic-bezier(.2,.8,.2,1)', calmo = matchMedia('(prefers-reduced-motion: reduce)')
 
-// `direcciones`: las que se ofrecen. `alElegir(direccion, base)` y `alCambiar(direccion)` avisan lo que se tocó.
-export function crearBarra(raiz, { direcciones, alElegir, alCambiar }) {
+// `direcciones`: las que se ofrecen. `alElegir(direccion, base)` y `alCambiar(direccion, seccion)` avisan lo que se tocó.
+export function crearBarra(raiz, { secciones, direcciones, alElegir, alCambiar }) {
   let dir = null
-  const arriba = nodo('div', 'direcciones', raiz), botones = direcciones.map(d => {
-    const b = nodo('button', '', arriba); b.textContent = d.nombre; b.onclick = () => alCambiar(d); return b
-  })
+  const menu = nodo('nav', 'menu', raiz), grupo = (clase, lista, hacer) => { const g = nodo('div', clase, menu); return [g, lista.map(o => { const b = nodo('button', '', g); b.textContent = o.nombre; b.onclick = () => hacer(o); return b })] }
+  const [partes, pestanas] = grupo('secciones', secciones, s => alCambiar(null, s.id)), [arriba, botones] = grupo('direcciones', direcciones, d => alCambiar(d))
+  partes.setAttribute('role', 'group'); partes.setAttribute('aria-label', 'Section')
   arriba.hidden = direcciones.length < 2; arriba.setAttribute('role', 'group'); arriba.setAttribute('aria-label', 'Direction')
 
   const barra = nodo('div', 'barra', raiz), modelo = nodo('div', 'modelo', barra), colores = nodo('div', 'colores', barra)
@@ -56,6 +56,9 @@ export function crearBarra(raiz, { direcciones, alElegir, alCambiar }) {
   return {
     // La dirección elegida; mientras carga, su nombre late
     mostrar(nueva, d) { dir = nueva; barra.hidden = false; pintar(d) },
-    marcar(id, cargando) { botones.forEach((b, i) => { const si = direcciones[i].id === id; b.setAttribute('aria-pressed', si); b.setAttribute('aria-busy', si && !!cargando) }) },
+    marcar(id, seccion, cargando) {
+      const una = (l, de, id, late) => l.forEach((b, i) => { const si = de[i].id === id; b.setAttribute('aria-pressed', si); b.setAttribute('aria-busy', si && late) })
+      una(pestanas, secciones, seccion, cargando === 'seccion'); una(botones, direcciones, id, cargando === 'direccion')
+    },
   }
 }

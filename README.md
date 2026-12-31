@@ -13,6 +13,16 @@ Cada dirección de diseño es un paquete aparte, listado en `src/direcciones.js`
 - **A:** `src/disenos.js` y `disenos/miami/`. Se personaliza sobre la camiseta.
 - **B:** `src/fichi.js` y `disenos/fichi/`. Una sola base con seis opciones ("Bases v2" de Figma), con los sponsors en un lugar fijo y sin parche. En la Base 6 van en la espalda, en celeste, y se elige cuál arriba y cuál abajo (`atras`); nunca se repiten. El nombre y el número se escriben sobre la espalda: son las formas y el lugar de la versión 3 de A, con sus colores y contornos en `dorsal`.
 
+Arriba a la izquierda están las secciones: **Directions**, para personalizar, y **Comparison**, donde se ve la misma camiseta colgada de una percha (`?s=comparison` abre ahí). La caída se calcula una vez por modelo y se guarda; en la página sigue siendo tela viva, sujeta en los hombros:
+
+```bash
+node scripts/colgar.mjs models/camiseta.glb models/colgada-a.glb
+node scripts/colgar.mjs models/fichi.glb models/colgada-b.glb
+python scripts/optimizar.py
+```
+
+La forma de la percha está en `src/percha.js`; si cambia, hay que volver a colgarlas. El caño y el gancho están en `src/colgador.js`.
+
 `?d=b` abre en esa dirección y `?solo=b` muestra esa sola, sin el selector.
 
 ## Actualizar el modelo desde Blender
