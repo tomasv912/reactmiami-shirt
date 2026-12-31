@@ -1,4 +1,4 @@
-// Catálogo de la dirección B: una sola base con cinco opciones (componente "Bases v2" de Figma). Cada una trae sus sponsors en un lugar fijo.
+// Catálogo de la dirección B: una sola base con seis opciones (componente "Bases v2" de Figma). Cada una trae sus sponsors en un lugar fijo.
 import { caja, CATALOGO } from './disenos.js'
 const D = './disenos/fichi/'
 
@@ -18,6 +18,7 @@ export const FICHI = {
     { muestra: franja('#957724', '#990061', '#9ee7fd'), impresos: [{ imagen: D + 'databricks-3.webp', caja: caja(257.17, 477.13, 152.73, 61.43) }, { imagen: D + 'neon-3.webp', caja: caja(563.21, 477.13, 141.46, 61.43) }] },
     { muestra: franja('#957724', '#990061', '#990061'), impresos: [{ imagen: D + 'databricks-4.webp', caja: caja(355.58, 1623.11, 62.5, 314.5) }, { imagen: D + 'neon-4.webp', caja: caja(1008.2, 1669.21, 82.5, 217.3) }] },
     { muestra: franja('#ffffff', '#990061', '#9ee7fd'), impresos: [{ imagen: D + 'databricks-5.webp', caja: caja(322.04, 890.98, 171.7, 61.43) }, { imagen: D + 'neon-3.webp', caja: caja(509.26, 890, 141.46, 61.43) }] },
+    { muestra: franja('#957724', '#990061', '#ff6e9d'), impresos: [] }, // sin sponsors
   ].map((b, i) => ({ ...b, id: `fichi-${i + 1}`, modelo: 'fichi', nombre: `Base ${i + 1}`, imagen: `${D}base-${i + 1}.webp`, impresos: [REACT, ESCUDO, ...b.impresos], escudo: ESCUDO })),
   inicial: { base: 'fichi-1', nombre: CATALOGO.inicial.nombre, numero: CATALOGO.inicial.numero },
 }
