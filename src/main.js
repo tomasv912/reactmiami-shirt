@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from '../vendor/RectAreaLightUniformsLib.js'
-import { CONFIG, MOVIL } from './config.js'
+import { CONFIG, MOVIL, ANGOSTA } from './config.js'
 import { drape } from './cloth.js'
 import { Desenfoque } from './desenfoque.js'
 import { traer } from './modelo.js'
@@ -117,7 +117,7 @@ function resize() {
   renderer.setPixelRatio(d); renderer.setSize(w, h, false)
   camera.aspect = w / h; camera.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(12 / V.camara.lente)) // sensor de 24 mm de alto
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-  const distancia = Math.max(half.y * Math.max(1.3, h / Math.max(h - 152, 120)) / t, /* en pantallas bajas deja libre la barra */ half.x * 1.22 / (t * camera.aspect)) + half.z
+  const distancia = Math.max(half.y * Math.max(1.3, h / Math.max(h - (w < ANGOSTA ? 200 : 152), 120)) / t, /* en pantallas bajas deja libre la barra */ half.x * 1.22 / (t * camera.aspect)) + half.z
   camera.position.set(vista.x, vista.y, distancia); camera.near = Math.max(0.1, distancia - 2.5); camera.far = distancia + 3
   camera.updateProjectionMatrix(); for (const d of DIRECCIONES) d.editor?.medir(w, h); refrescar()
 }
@@ -340,7 +340,7 @@ try {
   let tapado = null
   const tapar = () => {
     const h = canvas.clientHeight, k = h / 2 * camera.zoom / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * (camera.position.z - half.z * 0.5))
-    const si = mode === 'tela' || girando || h / 2 - (half.y - vista.y) * k < 64 || h / 2 - (half.y + vista.y) * k < 72
+    const si = mode === 'tela' || girando || h / 2 - (half.y - vista.y) * k < 64 || h / 2 - (half.y + vista.y) * k < (canvas.clientWidth < ANGOSTA ? 96 : 72)
     if (si !== tapado) document.documentElement.classList.toggle('tapado', tapado = si)
   }
   const cuadro = (dt, pasos) => {

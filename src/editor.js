@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { CATALOGO as C } from './disenos.js'
 import { LADO } from './layers.js'
+import { ANGOSTA } from './config.js'
 import { letrero, limpiar, numeroPecho, cajaPecho } from './dorsal.js'
 import { nodo, FLECHA, CRUZ } from './barra.js'
 
@@ -239,7 +240,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, re
     const x = w < 600 ? (w - a) / 2 : r.x < medio - 30 && izq >= 12 || der + a > w - 12 && izq >= 12 ? izq : der
     panel.style.left = Math.round(THREE.MathUtils.clamp(x, 12, Math.max(12, w - a - 12))) + 'px'
     panel.style.top = Math.round(THREE.MathUtils.clamp(w < 600 ? h : r.y - l / 2, // en el celular va abajo, sobre la barra: al costado taparía la camiseta
-      68, Math.max(68, h - l - 80))) + 'px'
+      68, Math.max(68, h - l - (w < ANGOSTA ? 104 : 80)))) + 'px'
   }
   // React Miami oculto se insinúa mientras se lo está mirando
   const insinuar = () => { const v = !estado.miamiVisible && (abierto ?? encima)?.clave === 'miami'; if (v !== !!estado.insinuar) { estado.insinuar = v; alCambiar() } }
