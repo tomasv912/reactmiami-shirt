@@ -159,9 +159,9 @@ function lugares(e) {
 const CRUZ = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2.8 2.8 6.4 6.4m0-6.4L2.8 9.2"/></svg>'
 const LADO_DE = { mangas: 'manga', sponsor2: 'espalda', sponsor3: 'espalda', miami: 'espalda', dorsal: 'espalda' }
 
-// `fijo` (opcional): el estado de una dirección con los sponsors fijos. Ahí solo se escriben el nombre y el número.
+// `fijo` (opcional): el estado de una dirección con los sponsors fijos. Ahí se escriben el nombre y el número, y se elige lo que la base deje elegir (`lugares`).
 export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, refrescar, fijo: ajeno }) {
-  const estado = ajeno?.estado ?? leer(), sitios = () => ajeno ? [LUGAR_DORSAL] : lugares(estado), circulos = new Map()
+  const estado = ajeno?.estado ?? leer(), sitios = () => ajeno ? [...ajeno.lugares(), LUGAR_DORSAL] : lugares(estado), circulos = new Map()
   let visible = true, tela = null, puntos = null, abierto = null, encima = null, tamano = [1, 1], escala = 1, alto = 1
 
   // --- Panel ---
@@ -327,7 +327,7 @@ export function crearEditor(raiz, { camera, canvas, brillo, alCambiar, mirar, re
   ubicar()
 
   return {
-    estado, cuadro, escribir, texto: (x, y) => visible ? texto(x, y) : null,
+    estado, cuadro, escribir, ubicar, texto: (x, y) => visible ? texto(x, y) : null,
     elegirBase(id) { vestirBase(estado, id); cambiar() },
     mostrar(v) { if (v === visible) return; cerrar(); encima = null; visible = v; ubicar() }, // con otra dirección en pantalla, los círculos no están
     cerrar: () => cerrar(false), get activa() { return (abierto ?? encima)?.clave }, circulo: (k, i = 0) => { const c = circulos.get(k + i); return c && !c.boton.hidden && { ...c.r, op: c.op } },

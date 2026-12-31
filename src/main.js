@@ -229,7 +229,7 @@ for (const d of DIRECCIONES) {
     camera, canvas, brillo: fino, refrescar, fijo, alCambiar: componer,
     mirar: lado => { if (tela && lado) tela.girar({ espalda: Math.PI, manga: -1.1, otra: 1.1 }[lado] ?? 0) },
   })
-  if (fijo) { Object.assign(d, fijo); continue }
+  if (fijo) { Object.assign(d, fijo, { elegirBase: id => { fijo.elegirBase(id); d.editor?.ubicar() } }); continue }
   const estado = d.editor?.estado ?? inicial()
   Object.assign(d, { estado, armar: capas => armarCapas(capas, estado), bordado: () => bordado(estado), imagenes, elegirBase: id => d.editor.elegirBase(id) })
 }

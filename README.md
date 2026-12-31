@@ -11,7 +11,7 @@ python3 -m http.server 8000
 Cada dirección de diseño es un paquete aparte, listado en `src/direcciones.js`: su modelo (`.glb`), su catálogo y sus texturas. Lo demás (tela, luz, materiales, capas) es compartido. Se eligen arriba; cada una recuerda lo último que se eligió en ella.
 
 - **A:** `src/disenos.js` y `disenos/miami/`. Se personaliza sobre la camiseta.
-- **B:** `src/fichi.js` y `disenos/fichi/`. Una sola base con seis opciones ("Bases v2" de Figma), con los sponsors en un lugar fijo y sin parche. El nombre y el número se escriben sobre la espalda: son las formas y el lugar de la versión 3 de A, con sus colores y contornos en `dorsal`.
+- **B:** `src/fichi.js` y `disenos/fichi/`. Una sola base con seis opciones ("Bases v2" de Figma), con los sponsors en un lugar fijo y sin parche. En la Base 6 van en la espalda, en celeste, y se elige cuál arriba y cuál abajo (`atras`); nunca se repiten. El nombre y el número se escriben sobre la espalda: son las formas y el lugar de la versión 3 de A, con sus colores y contornos en `dorsal`.
 
 `?d=b` abre en esa dirección y `?solo=b` muestra esa sola, sin el selector.
 
